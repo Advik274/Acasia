@@ -1,0 +1,11 @@
+package com.acasia.calls;
+import android.content.*;
+import java.util.UUID;
+final class Config {
+ static final String PREFIX="com.acasia.calls.";
+ static final String TASKER="net.dinglisch.android.taskerm";
+ static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("acasia",Context.MODE_PRIVATE);}
+ static synchronized String token(Context c){String t=prefs(c).getString("token",null);if(t==null){t=UUID.randomUUID().toString();prefs(c).edit().putString("token",t).commit();}return t;}
+ static boolean authorized(Context c,Intent i){return token(c).equals(i.getStringExtra("token"));}
+ static String[] aliases(Context c){String[] a=Commands.DEFAULTS.clone();for(int j=0;j<a.length;j++)a[j]=prefs(c).getString(Commands.ACTIONS[j],a[j]);return a;}
+}

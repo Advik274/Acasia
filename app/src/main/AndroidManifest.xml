@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+ <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
+ <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+ <queries><intent><action android:name="android.speech.RecognitionService"/></intent><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent><package android:name="net.dinglisch.android.taskerm"/></queries>
+ <application android:label="Acasia" android:theme="@style/Theme.Acasia" android:allowBackup="false">
+ <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+ <activity android:name=".ListenActivity" android:exported="true" android:excludeFromRecents="true" android:launchMode="singleTop" android:showWhenLocked="true" android:theme="@style/Theme.Acasia.Float"/>
+ <service android:name=".AcasiaAssistantService" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">
+  <intent-filter><action android:name="android.service.voice.VoiceInteractionService"/></intent-filter>
+  <meta-data android:name="android.voice_interaction" android:resource="@xml/voice_interaction"/>
+ </service>
+ <service android:name=".AcasiaSessionService" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION"/>
+ <service android:name=".NoExternalRecognitionService" android:exported="true">
+  <intent-filter><action android:name="android.speech.RecognitionService"/></intent-filter>
+  <meta-data android:name="android.speech" android:resource="@xml/recognition"/>
+ </service>
+ </application>
+</manifest>

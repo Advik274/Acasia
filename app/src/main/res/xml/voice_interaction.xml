@@ -1,0 +1,5 @@
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.acasia.calls.AcasiaSessionService"
+    android:recognitionService="com.acasia.calls.NoExternalRecognitionService"
+    android:settingsActivity="com.acasia.calls.MainActivity"
+    android:supportsAssist="true" />
