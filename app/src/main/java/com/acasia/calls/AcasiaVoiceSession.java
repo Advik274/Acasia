@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.DynamicColors;
 
 /** System assistant window; normal assistant invocation is deliberately microphone-free. */
 final class AcasiaVoiceSession extends VoiceInteractionSession {
@@ -21,7 +22,7 @@ final class AcasiaVoiceSession extends VoiceInteractionSession {
     private CallSession session;
     AcasiaVoiceSession(Context context) {
         super(context);
-        themed = new ContextThemeWrapper(context, R.style.Theme_Acasia);
+        themed = DynamicColors.wrapContextIfAvailable(new ContextThemeWrapper(context, R.style.Theme_Acasia));
     }
     @Override public View onCreateContentView() {
         root = new FrameLayout(themed);
@@ -39,8 +40,8 @@ final class AcasiaVoiceSession extends VoiceInteractionSession {
     @Override public void onShow(Bundle args, int flags) {
         super.onShow(args, flags);
         if (session != null) return;
-        if (args != null && Config.token(themed).equals(args.getString("token")) && CallStateMonitor.isRinging(themed)) {
-            CallSession next = new CallSession(themed, args.getString("caller"), this::hide);
+        if (args != null && CallSessionManager.valid(themed,args.getString("episode", "")) && CallSession.verified(themed)) {
+            CallSession next = new CallSession(themed, "WHATSAPP".equals(CallSessionManager.source(themed))?WhatsAppCallProvider.caller():null, this::hide);
             session = next;
             panel(next.view());
             // onShow precedes window display; defer capture until the attached window is showing.
@@ -52,7 +53,7 @@ final class AcasiaVoiceSession extends VoiceInteractionSession {
         } else {
             LinearLayout idle = new LinearLayout(themed); idle.setOrientation(LinearLayout.VERTICAL);
             int p = (int)(20 * themed.getResources().getDisplayMetrics().density); idle.setPadding(p,p,p,p);
-            TextView text = new TextView(themed); text.setText("Acasia • Offline assistant\nMicrophone off. Call automation starts only from a verified Tasker ringing event."); idle.addView(text);
+            TextView text = new TextView(themed); text.setText("Acasia â€¢ Offline assistant\nMicrophone off. Call automation starts only from a verified incoming-call event."); idle.addView(text);
             MaterialButton close = new MaterialButton(themed); close.setText("Close"); close.setOnClickListener(v -> hide()); idle.addView(close);
             panel(idle);
         }

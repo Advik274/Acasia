@@ -1,0 +1,39 @@
+# Android/Gradle generated and machine-specific state
+.gradle/
+.idea/
+**/build/
+local.properties
+*.iml
+.cxx/
+.externalNativeBuild/
+.kotlin/
+
+# Artifacts belong in GitHub releases, not source history
+dist/
+*.apk
+*.aab
+*.apks
+*.log
+captures/
+
+# Private signing material and credentials
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+.env
+.env.*
+!.env.example
+secrets.properties
+google-services.json
+service-account*.json
+
+# Local source snapshots, device diagnostics and reference downloads
+backups/
+research/TelecomServiceImpl.java
+research/TelephonyRegistry.java
+*.hprof
+*.heapdump
+*.dmp
+.DS_Store
+Thumbs.db

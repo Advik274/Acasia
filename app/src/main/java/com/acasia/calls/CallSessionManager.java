@@ -1,0 +1,49 @@
+package com.acasia.calls;
+import android.app.*;
+import android.content.*;
+import android.os.Bundle;
+import android.provider.Settings;
+import androidx.core.app.NotificationCompat;
+import java.util.UUID;
+
+/** Main-thread episode ownership persisted before launching or dispatching an action. */
+final class CallSessionManager {
+    static final int NOTICE=40;
+    static String source(Context c) {return Config.prefs(c).getString("episode_source","");}
+    static String id(Context c) {return Config.prefs(c).getString("episode","");}
+    static boolean valid(Context c,String id) {return !id.isEmpty()&&id.equals(id(c))&&!Config.prefs(c).getBoolean("episode_closed",true)&&SettingsRepository.enabled(c);}
+    static Bundle args(Context c) {Bundle b=new Bundle();b.putString("episode",id(c));return b;}
+    static boolean prepare(Context c,String source) {
+        if(!SettingsRepository.enabled(c)||!id(c).isEmpty())return false;
+        boolean saved=Config.prefs(c).edit().putString("episode",UUID.randomUUID().toString()).putString("episode_source",source).putBoolean("episode_opened",false).putBoolean("episode_closed",false).putBoolean("episode_executed",false).commit();
+        DiagnosticsManager.set(c,"event",source+" incoming call detected");
+        return saved;
+    }
+    static void offer(Context c,String source,String caller) {
+        if(!prepare(c,source))return;
+        boolean assistantShown=AcasiaAssistantService.showIncoming(c);
+        Intent i=intent(c);
+        if(!assistantShown&&Settings.canDrawOverlays(c)) {try{c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){DiagnosticsManager.set(c,"error","Automatic display blocked; use notification");}}
+        NotificationManager n=c.getSystemService(NotificationManager.class);
+        n.createNotificationChannel(new NotificationChannel("incoming","Incoming call assistant",NotificationManager.IMPORTANCE_HIGH));
+        PendingIntent pending=PendingIntent.getActivity(c,40,intent(c),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        try {n.notify(NOTICE,new NotificationCompat.Builder(c,"incoming").setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Acasia · Incoming call").setContentText("Tap for offline call commands").setContentIntent(pending).setAutoCancel(true).build());}
+        catch(SecurityException e){DiagnosticsManager.set(c,"error","Notifications blocked; open assistant during ringing");}
+    }
+    static Intent intent(Context c) {return new Intent(c,ListenActivity.class).setAction(Config.PREFIX+"NATIVE").putExtra("episode",id(c));}
+    static boolean open(Context c,String id) {
+        if(!valid(c,id)||Config.prefs(c).getBoolean("episode_opened",false))return false;
+        return Config.prefs(c).edit().putBoolean("episode_opened",true).commit();
+    }
+    static boolean execute(Context c,String id) {
+        if(!valid(c,id)||Config.prefs(c).getBoolean("episode_executed",false))return false;
+        return Config.prefs(c).edit().putBoolean("episode_executed",true).commit();
+    }
+    static void closed(Context c,String id) {if(id.equals(id(c))){Config.prefs(c).edit().putBoolean("episode_closed",true).apply();c.getSystemService(NotificationManager.class).cancel(NOTICE);}}
+    static void ended(Context c,String source) {
+        if(!source.equals(source(c)))return;
+        CallSession.invalidate();c.getSystemService(NotificationManager.class).cancel(NOTICE);
+        Config.prefs(c).edit().remove("episode").remove("episode_source").putBoolean("episode_closed",true).apply();
+        DiagnosticsManager.set(c,"state","IDLE");
+    }
+}
