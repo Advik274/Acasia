@@ -4,10 +4,14 @@
  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
  <queries><intent><action android:name="android.speech.RecognitionService"/></intent><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent><package android:name="net.dinglisch.android.taskerm"/></queries>
  <application android:icon="@drawable/ic_acasia" android:label="Acasia" android:theme="@style/Theme.Acasia" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules">
  <receiver android:name=".PhoneStateReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.PHONE_STATE"/></intent-filter></receiver>
  <service android:name=".WhatsAppCallProvider" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
+ <service android:name=".CallOverlayService" android:exported="false" android:foregroundServiceType="microphone"/>
+ <activity android:name=".TestCallActivity" android:exported="false"/>
  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  <activity android:name=".ListenActivity" android:exported="true" android:excludeFromRecents="true" android:launchMode="singleTop" android:showWhenLocked="true" android:theme="@style/Theme.Acasia.Float"/>
  <service android:name=".AcasiaAssistantService" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">

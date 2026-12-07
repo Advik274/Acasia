@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 — Persistent call overlay (2026-12-07)
+
+- Replaced the display-permission Activity imitation with a real non-focusable application overlay owned by a bounded microphone foreground service. Opening Phone no longer pauses its Activity owner and destroys capture.
+- Kept the foreground-only Activity/assistant fallback when overlay service permission/start is unavailable. Protected screens can still hide overlays.
+- Added an isolated call test lab with microphone-off preview, explicitly initiated microphone tests, simulated answer/decline/missed/disconnect events and duplicate triggers. Test actions cannot reach real call controllers or Tasker.
+- Added KEEP_SCREEN_ON for the visible lab and active overlay; no permanent wake lock or lock-screen bypass.
+- Added a compact waveform and paired controls, descriptive speech errors, phrase biasing where supported and bounded manual retry. Error 7 is reported as no recognition match.
+- Added overlay/cleanup diagnostics, five presentation/error tests, and guards that interrupt tests on real call activity.
+- VersionCode 5 / versionName 0.4.1. Debug build, lint and 16 unit tests pass. Pixel Android 17 testing verifies overlay persistence over the Phone dial pad and microphone start/stop; actual incoming-call and locked-screen tests remain pending.
+
+
 ## 0.4.0 — Independence (2026-12-07)
 
 - Extended existing project after a source backup; retained package, debug signing identity, custom phrases and pairing token.

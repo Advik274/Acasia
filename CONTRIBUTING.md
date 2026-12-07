@@ -13,7 +13,7 @@ Tests must cover meaningful behavior changes. Device tests must distinguish real
 ## Project requirements
 
 - No cloud fallback, stored audio, always-listening microphone, hidden APIs, privileged-permission workarounds or recurring call-state polling.
-- Capture only during verified incoming sessions; release all resources on interruption.
+- Capture only during verified incoming sessions or an explicitly initiated, clearly labeled sandbox microphone test; release all resources on interruption. Sandbox actions must never reach real call controllers.
 - Keep Google Phone as the default dialer and fail closed for ambiguous calls or commands.
 - Preserve one episode and one action across native and Tasker routes.
 - Document unsupported Android/WhatsApp contracts and preserve third-party license notices.

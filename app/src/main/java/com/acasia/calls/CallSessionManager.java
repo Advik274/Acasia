@@ -23,7 +23,7 @@ final class CallSessionManager {
         if(!prepare(c,source))return;
         boolean assistantShown=AcasiaAssistantService.showIncoming(c);
         Intent i=intent(c);
-        if(!assistantShown&&Settings.canDrawOverlays(c)) {try{c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){DiagnosticsManager.set(c,"error","Automatic display blocked; use notification");}}
+        if(!assistantShown&&CallOverlayService.eligible(c)) {try{c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){DiagnosticsManager.set(c,"error","Automatic display blocked; use notification");}}
         NotificationManager n=c.getSystemService(NotificationManager.class);
         n.createNotificationChannel(new NotificationChannel("incoming","Incoming call assistant",NotificationManager.IMPORTANCE_HIGH));
         PendingIntent pending=PendingIntent.getActivity(c,40,intent(c),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);

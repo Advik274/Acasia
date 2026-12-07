@@ -11,6 +11,7 @@ final class NativeCallController {
     }
     @SuppressWarnings("deprecation")
     static String execute(Context c,String action) {
+        if(!"CELLULAR".equals(CallSessionManager.source(c)))return "Native action refused outside cellular session";
         if(c.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS)!=PackageManager.PERMISSION_GRANTED)return "Call-control permission missing";
         if(!CallStateMonitor.isRinging(c))return "Call no longer safely ringing";
         try {

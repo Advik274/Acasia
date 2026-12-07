@@ -26,7 +26,7 @@ public final class WhatsAppCallProvider extends NotificationListenerService {
  @Override public void onNotificationPosted(StatusBarNotification s){
   if(!SettingsRepository.whatsapp(this)) {if(incoming!=null)clear();return;}
   if(!"com.whatsapp".equals(s.getPackageName())&&!"com.whatsapp.w4b".equals(s.getPackageName()))return;
-  if(matches(s))candidates.put(s.getKey(),s);else candidates.remove(s.getKey());
+  if(matches(s)){if("TEST".equals(CallSessionManager.source(this)))TestCallProvider.end(this,"Real WhatsApp call interrupted the test");candidates.put(s.getKey(),s);}else candidates.remove(s.getKey());
   reconcile();
  }
  private void reconcile(){

@@ -27,3 +27,11 @@ Integration tradeoffs below are not measured Pixel benchmarks. No third-party en
 [Dicio](https://github.com/DicioTeam/dicio-android) was reviewed as an open-source assistant reference. Its modular design does not establish control of another dialer. No assistant code was copied.
 
 Actual Telecom effects, assistant eligibility/display, microphone release, audio focus, notification actions and battery impact require device evidence. Unit tests validate policy/cleanup rather than binder delivery or hardware; no measured RAM or power savings claimed.
+
+## 0.4.1 overlay correction
+
+The v0.4 Activity fallback closed in onPause, so foregrounding Google Phone destroyed the session. Merely granting display permission does not make an Activity an overlay. The correction uses the public TYPE_APPLICATION_OVERLAY window type and a non-focusable bounded microphone foreground service. A visible Activity or eligible selected VoiceInteractionService starts it; service startup exceptions retain a foreground fallback. No security restriction is bypassed.
+
+[Microphone FGS requirements](https://developer.android.com/develop/background-work/services/fgs/service-types) and [while-in-use start exemptions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start) were checked. Android 17 [background audio restrictions](https://developer.android.com/about/versions/17/changes/bg-audio) require an appropriate foreground service for background audio. [Overlay windows](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#TYPE_APPLICATION_OVERLAY) are above ordinary Activity windows, but the OS or a protected app can hide them. The actual incoming-call screen may differ from the dial pad tested here.
+
+[SpeechRecognizer error 7](https://developer.android.com/reference/android/speech/SpeechRecognizer#ERROR_NO_MATCH) is no recognition match. It does not establish the cause (silence, noise, contention or recognizer behavior); the app releases capture, gives a clear explanation and allows an explicit bounded retry. It does not silently use cloud recognition.
