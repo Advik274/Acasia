@@ -18,6 +18,7 @@ final class CallSession implements RecognitionListener {
  private final String episode,source;
  private final SessionPolicy lifecycle=new SessionPolicy();
  private final CleanupStack cleanup=new CleanupStack();
+ private final VoiceConfirmation voiceConfirmation=new VoiceConfirmation();
  private final android.app.AppOpsManager.OnOpChangedListener permissions;
  private android.app.AppOpsManager appOps;
  private final Runnable finish;
@@ -28,7 +29,7 @@ final class CallSession implements RecognitionListener {
  private MaterialButton retry;
  private TextToSpeech tts;
  private TextView status;
- private boolean done,registered,announcementPending,owns,executing;
+ private boolean done,registered,announcementPending,owns,executing,confirmationListening,audioSignal;
  private AnnouncementEngine announcement;
  private long deadline;
  private final BroadcastReceiver stop=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(Intent.ACTION_SCREEN_OFF.equals(i.getAction())||Config.authorized(c,i))close();}};
@@ -40,7 +41,7 @@ final class CallSession implements RecognitionListener {
   TextView header=new TextView(context);header.setText("TEST".equals(source)?"Acasia · TEST CALL · no real controls":"Acasia · Incoming call");header.setTextSize(16);l.addView(header);
   status=new TextView(context);status.setTextSize(16);status.setText("Preparing offline assistant");status.setGravity(android.view.Gravity.CENTER);l.addView(status);
   waveform=new VoiceLevelView(context);l.addView(waveform,new LinearLayout.LayoutParams(-1,dp(48)));
-  TextView hint=new TextView(context);hint.setText("Say ‘Pick up’ or ‘Call kaat do’ · On-device processing");hint.setGravity(android.view.Gravity.CENTER);hint.setTextSize(12);l.addView(hint);
+  TextView hint=new TextView(context);hint.setText(Config.prefs(context).getBoolean("wake_required",true)?"Say Acasia answer / Acasia call kaat do - on device":"Say a configured command - on-device processing");hint.setGravity(android.view.Gravity.CENTER);hint.setTextSize(12);l.addView(hint);
   LinearLayout row=null;int index=0;
   for(String a:Commands.ACTIONS){
    if(!supported(a))continue;
@@ -48,7 +49,7 @@ final class CallSession implements RecognitionListener {
    MaterialButton button=new MaterialButton(context);button.setText("SPEAKER".equals(a)?"Speaker":a);button.setTextSize(12);button.setOnClickListener(v->dispatch(a));row.addView(button,new LinearLayout.LayoutParams(0,dp(48),1));
   }
   LinearLayout footer=new LinearLayout(context);footer.setOrientation(LinearLayout.HORIZONTAL);l.addView(footer);
-  retry=new MaterialButton(context);retry.setText("Listen again");retry.setEnabled(false);retry.setOnClickListener(v->{if(allowed()&&recognizer==null&&(!"TEST".equals(source)||TestCallProvider.microphone()))listen();});footer.addView(retry,new LinearLayout.LayoutParams(0,dp(48),1));
+  retry=new MaterialButton(context);retry.setText("Listen again");retry.setEnabled(false);retry.setOnClickListener(v->{if(allowed()&&recognizer==null&&(!"TEST".equals(source)||TestCallProvider.microphone())){voiceConfirmation.reset();listen();}});footer.addView(retry,new LinearLayout.LayoutParams(0,dp(48),1));
   MaterialButton dismiss=new MaterialButton(context);dismiss.setText("Dismiss");dismiss.setOnClickListener(v->close());footer.addView(dismiss,new LinearLayout.LayoutParams(0,dp(48),1));
   return l;
  }
@@ -72,10 +73,11 @@ final class CallSession implements RecognitionListener {
  }catch(RuntimeException e){endAnnouncement();}}));}catch(RuntimeException e){endAnnouncement();}}
  private void endAnnouncement(){if(!announcementPending)return;announcementPending=false;releaseTts();if(allowed())handler.postDelayed(()->{if(allowed())listen();else close();},300);else close();}
  private void releaseTts(){if(announcement!=null){try{announcement.close();}catch(RuntimeException ignored){}announcement=null;}if(tts!=null){TextToSpeech old=tts;tts=null;try{old.stop();}catch(RuntimeException ignored){}try{old.shutdown();}catch(RuntimeException ignored){}}}
- private void listen(){if(retry!=null)retry.setEnabled(false);if(!allowed()){close();return;}try{if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){status.setText("Offline recognizer unavailable • use buttons");return;}recognizer=new OnDeviceSpeechEngine(context,this);Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,locale().toLanguageTag());i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,3);
- if(Build.VERSION.SDK_INT>=33){ArrayList<String> phrases=new ArrayList<>();for(String aliases:Config.aliases(context))for(String phrase:aliases.split("[,\\n]"))if(!phrase.trim().isEmpty())phrases.add(phrase.trim());i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,phrases);}
+ private void listen(){listen(false);}
+ private void listen(boolean confirmation){if(retry!=null)retry.setEnabled(false);if(!allowed()){close();return;}try{if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){status.setText("Offline recognizer unavailable • use buttons");return;}recognizer=new OnDeviceSpeechEngine(context,this);Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,locale().toLanguageTag());i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,3);
+ if(Build.VERSION.SDK_INT>=33){ArrayList<String> phrases=new ArrayList<>();for(String aliases:Config.aliases(context))for(String phrase:aliases.split("[,\\n]"))if(!phrase.trim().isEmpty()){phrases.add(phrase.trim());phrases.add("Acasia "+phrase.trim());}i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,phrases);}
  if(Build.VERSION.SDK_INT>=34&&Config.prefs(context).getInt("language",0)==0){i.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,RecognizerIntent.LANGUAGE_SWITCH_BALANCED);i.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,new ArrayList<>(Arrays.asList("en-IN","hi-IN")));}
- status.setText("Acasia • Listening offline\nSay a command or tap an action");lifecycle.state(SessionPolicy.State.LISTENING);DiagnosticsManager.set(context,"state","LISTENING");DiagnosticsManager.set(context,"microphone","Active");recognizer.start(i);}catch(RuntimeException e){releaseMic();DiagnosticsManager.set(context,"error","On-device speech unavailable");status.setText("Speech unavailable • use buttons");}}
+ confirmationListening=confirmation;audioSignal=false;status.setText("Starting offline microphone�");lifecycle.state(SessionPolicy.State.LISTENING);DiagnosticsManager.set(context,"state","LISTENING");DiagnosticsManager.set(context,"microphone","Starting");recognizer.start(i);}catch(RuntimeException e){releaseMic();DiagnosticsManager.set(context,"error","On-device speech unavailable");status.setText("Speech unavailable • use buttons");}}
  private void releaseMic(){if(recognizer!=null){SpeechEngine r=recognizer;recognizer=null;try{r.close();}catch(RuntimeException ignored){}DiagnosticsManager.set(context,"microphone","Off");if(waveform!=null)waveform.clear();}}
  private void dispatch(String action){
   if(!allowed()){close();return;}
@@ -95,7 +97,7 @@ final class CallSession implements RecognitionListener {
  void dispose(){if(done)return;DiagnosticsManager.set(context,"cleanup","Presentation owner disposed");done=true;releaseResources();}
  private void releaseResources(){
   if(!owns){handler.removeCallbacksAndMessages(null);return;}
-  lifecycle.cleanup();announcementPending=false;
+  lifecycle.cleanup();voiceConfirmation.cancel();announcementPending=false;
   cleanup.close();
   if(current==this)current=null;
   CallSessionManager.closed(context,episode);
@@ -103,7 +105,20 @@ final class CallSession implements RecognitionListener {
   DiagnosticsManager.set(context,"microphone","Off");DiagnosticsManager.set(context,"state","IDLE");
  }
 
- @Override public void onResults(Bundle b){if(!allowed()){close();return;}if(recognizer==null)return;releaseMic();ArrayList<String> r=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);String action=Commands.recognized(r,b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES),Config.aliases(context));if(!action.equals("NONE")){status.setText("Recognized: "+action);dispatch(action);}else {status.setText("Uncertain or ambiguous command · use buttons");if(retry!=null)retry.setEnabled(true);}}
- @Override public void onError(int error){if(done||recognizer==null)return;releaseMic();if(!allowed())close();else {DiagnosticsManager.set(context,"error","Offline speech error "+error);status.setText(SpeechFeedback.message(error));if(retry!=null)retry.setEnabled(SpeechFeedback.retryable(error));}}
- public void onReadyForSpeech(Bundle b){} public void onBeginningOfSpeech(){} public void onRmsChanged(float f){if(!done&&recognizer!=null&&waveform!=null)waveform.level(f);} public void onBufferReceived(byte[] b){} public void onEndOfSpeech(){} public void onPartialResults(Bundle b){} public void onEvent(int t,Bundle b){}
+ @Override public void onResults(Bundle b){
+  if(!allowed()){close();return;}if(recognizer==null)return;releaseMic();
+  ArrayList<String> results=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+  VoiceCommandPolicy.Decision decision=VoiceCommandPolicy.evaluate(results,b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES),Config.aliases(context),Config.prefs(context).getBoolean("wake_required",true));
+  boolean wasConfirming=voiceConfirmation.awaiting();
+  VoiceConfirmation.Outcome outcome=voiceConfirmation.accept(decision,SystemClock.elapsedRealtime(),deadline);
+  DiagnosticsManager.set(context,"speech",decision.reason.name()+" / "+outcome.name());
+  if(outcome==VoiceConfirmation.Outcome.EXECUTE){status.setText("Recognized: "+decision.action);dispatch(decision.action);}
+  else if(outcome==VoiceConfirmation.Outcome.CONFIRM){
+   status.setText("Heard "+decision.action+"; score unavailable. Repeat Acasia + the same command to confirm.");
+   handler.postDelayed(()->{if(allowed()&&recognizer==null)listen(true);},350);
+  }else{status.setText(wasConfirming?"Confirmation changed or expired; no action taken.":VoiceCommandPolicy.message(decision.reason));if(retry!=null)retry.setEnabled(true);}
+ }
+
+ @Override public void onError(int error){if(done||recognizer==null)return;voiceConfirmation.cancel();releaseMic();if(!allowed())close();else {DiagnosticsManager.set(context,"error","Offline speech error "+error);status.setText(SpeechFeedback.message(error));if(retry!=null)retry.setEnabled(SpeechFeedback.retryable(error));}}
+ public void onReadyForSpeech(Bundle b){if(done||recognizer==null)return;DiagnosticsManager.set(context,"microphone","Active");DiagnosticsManager.set(context,"capture","Recognizer ready");status.setText(confirmationListening?"Repeat Acasia + the same command to confirm (no confidence score)":"Listening offline - say Acasia + command");} public void onBeginningOfSpeech(){if(!done&&recognizer!=null)DiagnosticsManager.set(context,"capture","Speech onset detected");} public void onRmsChanged(float f){if(!done&&recognizer!=null&&waveform!=null){waveform.level(f);if(!audioSignal&&Float.isFinite(f)&&f>0){audioSignal=true;DiagnosticsManager.set(context,"capture","Audio level received");}}} public void onBufferReceived(byte[] b){} public void onEndOfSpeech(){} public void onPartialResults(Bundle b){} public void onEvent(int t,Bundle b){}
 }

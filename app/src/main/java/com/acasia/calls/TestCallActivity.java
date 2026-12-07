@@ -34,6 +34,8 @@ public final class TestCallActivity extends AppCompatActivity {
             begin(true);
         });
         label("The microphone test is optional and starts only after your tap. It uses installed offline recognition for up to the configured session timeout. No audio is stored.",14);
+        button("Locked-screen test in 8 seconds - microphone OFF",()->scheduleLocked(false));
+        button("Locked-screen test in 8 seconds + microphone",()->scheduleLocked(true));
         button("Simulate answer in Phone",()->end("Simulated answer in underlying call screen"));
         button("Simulate decline in Phone",()->end("Simulated decline in underlying call screen"));
         button("Simulate missed call / caller disconnect",()->end("Simulated caller disconnected"));
@@ -41,7 +43,7 @@ public final class TestCallActivity extends AppCompatActivity {
         button("Open device dial pad · no call placed",()->{try{startActivity(new Intent(Intent.ACTION_DIAL));}catch(RuntimeException e){result.setText("Dial pad unavailable");}});
         button("Refresh test outcome",this::refresh);
         button("Stop test and dismiss overlay",()->end("Test stopped"));
-        label("With display-over-apps permission, the overlay should remain while you open the dial pad or another app. Android may hide overlays on protected screens. These tests do not establish real-call Telecom or locked-screen behavior.",14);
+        label("With display-over-apps permission, the overlay should remain while you open the dial pad or another app. Authorize Shizuku for the automatic locked-screen test, then press power during its countdown. Sandbox tests do not establish real-call control or noisy speech accuracy.",14);
     }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private TextView label(String text,int size){TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setGravity(Gravity.CENTER);v.setPadding(0,dp(8),0,dp(8));layout.addView(v);return v;}
@@ -51,7 +53,12 @@ public final class TestCallActivity extends AppCompatActivity {
         handler.removeCallbacks(expire);handler.postDelayed(expire,SettingsRepository.timeout(this)*1000L);
         startActivity(CallSessionManager.intent(this));refresh();
     }
-    private void end(String reason){handler.removeCallbacks(expire);TestCallProvider.end(this,reason);refresh();}
+    private void scheduleLocked(boolean microphone){
+        if(microphone&&!PermissionManager.has(this,Manifest.permission.RECORD_AUDIO)){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},8);return;}
+        end("Preparing locked-screen test. Press the power button to lock now.");
+        handler.postDelayed(()->{if(TestCallProvider.start(this,microphone)){handler.postDelayed(expire,SettingsRepository.timeout(this)*1000L);CallSessionManager.present(this);}else result.setText("Test refused while another call is active");},8000);
+    }
+    private void end(String reason){handler.removeCallbacksAndMessages(null);TestCallProvider.end(this,reason);refresh();}
     private void refresh(){if(result!=null)result.setText(TestCallProvider.outcome());}
     @Override protected void onStart(){super.onStart();TestCallProvider.watch(onChange);}
     @Override protected void onStop(){TestCallProvider.unwatch(onChange);super.onStop();}

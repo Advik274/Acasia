@@ -17,20 +17,27 @@ final class CallSessionManager {
         if(!SettingsRepository.enabled(c)||!id(c).isEmpty())return false;
         boolean saved=Config.prefs(c).edit().putString("episode",UUID.randomUUID().toString()).putString("episode_source",source).putBoolean("episode_opened",false).putBoolean("episode_closed",false).putBoolean("episode_executed",false).commit();
         DiagnosticsManager.set(c,"event",source+" incoming call detected");
+        DiagnosticsManager.set(c,"keyguard","Not yet presented");DiagnosticsManager.set(c,"overlay","No overlay yet");DiagnosticsManager.set(c,"speech","No recognition result");DiagnosticsManager.set(c,"capture","No recognizer callbacks");DiagnosticsManager.set(c,"shizuku","Not used for this episode");DiagnosticsManager.set(c,"command","None");DiagnosticsManager.set(c,"error","None");DiagnosticsManager.set(c,"microphone","Off");
         return saved;
     }
     static void offer(Context c,String source,String caller) {
         if(!prepare(c,source))return;
-        boolean assistantShown=AcasiaAssistantService.showIncoming(c);
-        Intent i=intent(c);
-        if(!assistantShown&&CallOverlayService.eligible(c)) {try{c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){DiagnosticsManager.set(c,"error","Automatic display blocked; use notification");}}
+        present(c);
+    }
+    static void present(Context c){
+        if(!valid(c,id(c))||!CallSession.verified(c))return;
+        Runnable ordinaryLaunch=()->{
+            boolean assistantShown=AcasiaAssistantService.showIncoming(c);
+            if(!assistantShown&&CallOverlayService.eligible(c)) {try{c.startActivity(intent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){DiagnosticsManager.set(c,"error","Automatic display blocked; use notification");}}
+        };
+        if(!c.getSystemService(KeyguardManager.class).isKeyguardLocked()||!ShizukuBridge.launch(c,id(c),ordinaryLaunch))ordinaryLaunch.run();
         NotificationManager n=c.getSystemService(NotificationManager.class);
         n.createNotificationChannel(new NotificationChannel("incoming","Incoming call assistant",NotificationManager.IMPORTANCE_HIGH));
         PendingIntent pending=PendingIntent.getActivity(c,40,intent(c),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         try {n.notify(NOTICE,new NotificationCompat.Builder(c,"incoming").setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Acasia · Incoming call").setContentText("Tap for offline call commands").setContentIntent(pending).setAutoCancel(true).build());}
         catch(SecurityException e){DiagnosticsManager.set(c,"error","Notifications blocked; open assistant during ringing");}
     }
-    static Intent intent(Context c) {return new Intent(c,ListenActivity.class).setAction(Config.PREFIX+"NATIVE").putExtra("episode",id(c));}
+    static Intent intent(Context c) {return new Intent(c,c.getSystemService(KeyguardManager.class).isKeyguardLocked()?LockedCallActivity.class:ListenActivity.class).setAction(Config.PREFIX+"NATIVE").putExtra("episode",id(c));}
     static boolean open(Context c,String id) {
         if(!valid(c,id)||Config.prefs(c).getBoolean("episode_opened",false))return false;
         return Config.prefs(c).edit().putBoolean("episode_opened",true).commit();

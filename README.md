@@ -1,8 +1,8 @@
-# Acasia 0.4.1 — Persistent call overlay
+# Acasia 0.4.2 — Locked call panel and command guard
 
-Offline incoming-call assistant, extended in the existing project. Package `com.acasia.calls`, versionCode 5, compile SDK 37.0, targetSdk 37, minSdk 31. Google Phone remains the dialer.
+Offline incoming-call assistant, extended in the existing project. Package `com.acasia.calls`, versionCode 6, compile SDK 37.0, targetSdk 37, minSdk 31. Google Phone remains the dialer.
 
-Debug compilation, lint and 16 JUnit tests pass; the 18 original harness assertions are preserved. Pixel 7 Pro / Android 17 testing now verifies the overlay above Google Phone's dial pad, microphone continuity while switching apps, and cleanup after a test ends. This does not establish behavior above a real incoming-call or locked screen. See [device test evidence](docs/DEVICE-TESTING.md).
+Debug compilation, lint and 28 JUnit tests pass; the 18 original harness assertions are preserved. Pixel 7 Pro / Android 17 sandbox tests verify a restricted panel above secure keyguard, active unsilenced on-device recognition while locked, and microphone release on timeout/screen-off. Real-call microphone contention and noisy speech accuracy remain unmeasured. See [device test evidence](docs/DEVICE-TESTING.md).
 
 ## Open-source project
 
@@ -17,7 +17,8 @@ MIT licensed; see [LICENSE](LICENSE), [contribution guide](CONTRIBUTING.md), [se
 3. Grant microphone, phone-state and answer-call permissions. Enable notifications for the manual fallback.
 4. Optionally select Acasia as the default digital assistant. This replaces the assistant, not Google Phone.
 5. Grant **Allow overlay above Phone** for a real non-focusable overlay window. A bounded microphone foreground service owns this window, so opening Google Phone does not close the session. It is started from a visible launch activity, or the selected assistant where Android allows it. Without overlay/microphone permission, the original foreground-only panel remains the fallback and closes on pause. Android can still hide overlays on protected screens or while locked.
-6. Check Diagnostics and installed offline languages. Test manual controls on ordinary incoming calls before voice controls. Keep Google Phone accessible.
+6. Optional locked-screen setup: start Shizuku, authorize Acasia in **Optional Shizuku assistance**, then enable **Use authorized Shizuku for locked call launching**. **Grant required Acasia permissions via Shizuku** grants only Acasia's declared call/microphone/notification permissions and overlay app-op. A restricted non-floating call Activity uses showWhenLocked/turnScreenOn; listening starts after onPostResume. Secure keyguard remains enabled. Without the running authorized Shizuku helper, Android may require the notification fallback.
+7. Check Diagnostics and installed offline languages. Test manual controls on ordinary incoming calls before voice controls. Keep Google Phone accessible.
 
 ## Modes and controls
 
@@ -29,7 +30,7 @@ MIT licensed; see [LICENSE](LICENSE), [contribution guide](CONTRIBUTING.md), [se
 
 Shared episode ownership prevents duplicate windows/capture/actions. Dismissal and timeout do not restart capture on duplicate ringing events. Verified end/idle resets the episode. Execution is persisted before dispatch. There is no automatic fallback after an action has been attempted, including an uncertain native result.
 
-Native answer/decline use deprecated public Telecom APIs with ANSWER_PHONE_CALLS. Android may refuse them; “requested” does not mean success. Native Google Phone speaker routing and ringtone silence are unavailable; use supported Tasker actions or Phone. No privileged permission, hidden API, accessibility automation or lock-screen bypass is used.
+Native answer/decline use deprecated public Telecom APIs with ANSWER_PHONE_CALLS. Android may refuse them; “requested” does not mean success. Native Google Phone speaker routing and ringtone silence are unavailable; use supported Tasker actions or Phone. The optional Shizuku bridge provides fixed own-package launch/permission operations. It does not provide speaker routing, arbitrary shell commands or credential dismissal.
 
 Dual SIM is accepted only with one RINGING subscription and all others IDLE. Connected calls, multiple ringing calls, unknown states and missing permissions fail closed. Legacy Telecom cannot atomically target a subscription. Call waiting, simultaneous cellular/VoIP calls and emergency calls are outside verified support.
 
@@ -55,7 +56,9 @@ Update/removal, ambiguity, listener disconnection, dismissal and timeout end cap
 
 Install English (India) and Hindi (India) offline models through the installed recognizer's settings. Model management varies by device. Check installed offline languages queries support without recording. Recognizer presence alone does not prove a model is installed. Test with data/Wi-Fi off and cellular reception enabled.
 
-Only createOnDeviceSpeechRecognizer is used through SpeechEngine. Speech error 7 means no recognition match, not a missing model. Clear error messages and a manual Listen again button replace the numeric-only message; retry stays within the original session deadline and never starts an automatic listening loop. English/Hindi and best-effort automatic switching are selectable. No cloud fallback, bundled third-party model or LLM. Commands require exact normalized aliases, confidence at least 0.65 and no conflicting confident hypothesis. Missing/low/invalid confidence means no automatic action; use manual controls.
+Only createOnDeviceSpeechRecognizer is used through SpeechEngine. Speech error 7 means no recognition match, not a missing model. Clear error messages and a manual Listen again button replace the numeric-only message; retry stays within the original session deadline and never starts an automatic listening loop. English/Hindi and best-effort automatic switching are selectable. No cloud fallback, bundled third-party model or LLM.
+
+The default **Noise guard: require Acasia before each voice command** requires an exact configured phrase with the Acasia/Acacia prefix: say **Acasia answer** or **Acasia call kaat do**. Unrelated speech, embedded keywords, negation, low/invalid confidence and closely competing commands are rejected. Scores at least 0.65 may execute directly. If the engine omits confidence, an exact wake-prefixed command requires one matching repeat within seven seconds and the original session deadline. A mismatch/error/expiry cancels it. This is a confirmation gate, not a measured accuracy guarantee. Disable the guard to allow bare aliases with valid confidence. No-match and rejected speech release the mic; tap Listen again for a new bounded attempt.
 
 Edit/delete/save/reset phrases in settings; the text test never opens the microphone. Existing customized v0.3 aliases remain; reset loads expanded v0.4 defaults.
 
@@ -63,17 +66,17 @@ Announcements use installed non-network TTS, a {caller} template, language setti
 
 ## Architecture and privacy
 
-CellularCallProvider/PhoneStateReceiver handle event detection. CallStateMonitor registers temporary callbacks per SIM. WhatsAppCallProvider filters notification metadata. CallSessionManager persists episode/open/action ownership. CallOverlayService owns the persistent TYPE_APPLICATION_OVERLAY window and a microphone-type foreground service only during the bounded call session. ListenActivity is now a visible launch bridge or foreground-only fallback. TestCallActivity/TestCallProvider provide an isolated simulator; simulated commands never route to Telecom, WhatsApp or Tasker. CallSession/SessionPolicy implement IDLE → RINGING → ANNOUNCING → LISTENING → EXECUTING → CLEANUP → IDLE.
+CellularCallProvider/PhoneStateReceiver handle event detection. CallStateMonitor registers temporary callbacks per SIM. WhatsAppCallProvider filters notification metadata. CallSessionManager persists episode/open/action ownership. CallOverlayService owns the persistent TYPE_APPLICATION_OVERLAY window and a microphone-type foreground service only during the bounded call session. ListenActivity is a visible launch bridge or foreground-only fallback; LockedCallActivity provides a non-floating restricted window above keyguard. ShizukuBridge/PrivilegedCallBridge expose fixed one-shot operations after authorization. TestCallActivity/TestCallProvider provide an isolated simulator; simulated commands never route to Telecom, WhatsApp or Tasker. CallSession/SessionPolicy implement IDLE → RINGING → ANNOUNCING → LISTENING → EXECUTING → CLEANUP → IDLE.
 
 CleanupStack releases microphone, TTS/focus, timers, receivers, app-ops observers and call/subscription listeners exactly once, continuing after a release failure. NativeCallController/TaskerBridge select one route. SpeechEngine is replaceable. SettingsRepository, PermissionManager and DiagnosticsManager keep local settings and bounded redacted status. Assistant service/session classes provide optional system-managed UI. Normal assistant gestures show an idle panel without capture.
 
-No idle microphone, recurring polling, permanent wake lock, idle foreground service, network permission or stored audio. A microphone foreground service is necessary for the visible overlay to continue a verified incoming session while Google Phone is foreground. It stops at dismissal, call end, invalidation or timeout. The lab and visible overlay use KEEP_SCREEN_ON only while present; they do not wake or bypass the lock screen. Android can keep selected services resident. Diagnostics retain latest event source, state, action category, error/outcome and microphone status only; no transcripts, caller history, numbers or token logs. Clear locally in Privacy. Private preference backups/device transfer are disabled.
+No idle microphone, recurring polling, permanent wake lock, idle foreground service, network permission or stored audio. A microphone foreground service is necessary for the visible overlay to continue a verified incoming session while Google Phone is foreground. It stops at dismissal, call end, invalidation or timeout. The lab and visible overlay use KEEP_SCREEN_ON only while present; the locked call panel can wake the screen for a verified incoming/test episode without dismissing keyguard or changing credentials. Android can keep selected services resident. Diagnostics retain latest event source, state, action category, error/outcome, keyguard presentation, recognition rejection category, capture callback category and microphone status only; no transcripts, caller history, numbers or token logs. Clear locally in Privacy. Private preference backups/device transfer are disabled.
 
 ## Troubleshooting
 
 No panel: check first launch, permissions, native mode and assistant selection; use the notification fallback. Android can block automatic locked-screen display.
 
-No speech/action: check offline models, microphone contention, exact phrases, confidence and current ringing state. Some recognizers omit confidence, requiring manual buttons. Errors release capture without cloud retry.
+No speech/action: check offline models, microphone contention, exact phrases, confidence and current ringing state. Missing confidence requires an exact wake-command repeat or manual buttons. Errors release capture without cloud retry. Listen again is available for recoverable errors. Diagnostics distinguish microphone starting from recognizer ready; no audio/transcripts are retained. Google Phone Quick Phrases/another assistant may compete for capture during real calls; this has not been isolated.
 
 No WhatsApp detection: opt-in, access and explicit incoming CallStyle are all required. Unsupported formats are ignored. Force-stopped apps must be opened once again.
 
@@ -89,7 +92,7 @@ Use JDK 17+, Gradle wrapper 9.3.1, AGP 9.1.1, SDK Platform 37.0 and Build Tools 
 
 Debug APK: `app/build/outputs/apk/debug/app-debug.apk`. No v0.4 release APK is generated without release signing configuration; old release artifacts are not v0.4 deliverables.
 
-2026-12-07: compilation passed, lint 0 errors / 20 warnings, 16 JUnit tests passed. Preserved Java harnesses passed 18 assertions separately with javac --release 17 -encoding UTF-8. Tests cover commands/confidence/ambiguity, dual-SIM snapshots, duplicate episodes, fallback selection, notification filtering and cleanup failure isolation/idempotence. They do not simulate Android binder delivery, hardware or real-call outcomes. Warnings include inherited hardcoded strings, context ownership and pinned versions; no lint baseline hides errors.
+2026-12-08: compilation passed, lint 0 errors / 23 warnings, 28 JUnit tests passed. Preserved Java harnesses passed 18 assertions separately with javac --release 17 -encoding UTF-8. Tests cover commands/confidence/ambiguity/confirmation, dual-SIM snapshots, duplicate episodes, fallback selection, notification filtering and cleanup failure isolation/idempotence. They do not simulate Android binder delivery, hardware or real-call outcomes. Warnings include inherited hardcoded strings, context ownership and pinned versions; no lint baseline hides errors.
 
 ## Test without borrowing a second phone
 
@@ -97,12 +100,15 @@ Open **Testing > Open call test lab**. This labeled simulation never places, ans
 
 - **Start overlay preview** displays the card with microphone OFF.
 - **Start test call + microphone** explicitly starts the installed offline recognizer for the bounded test session. No audio is stored.
+- **Locked-screen test in 8 seconds** lets you press the power button before the sandbox begins. Choose the microphone version explicitly. Authorize the optional Shizuku launch helper first for automatic display on the tested Pixel.
 - Simulate answer, decline, missed call/disconnect and duplicate events with the provided buttons. These change only the sandbox state.
 - Open the device dial pad without placing a call to check that the card stays above another app. End the test before tapping any real dialer controls.
 - Dismiss or stop the test to remove the overlay and release capture. Timeout ends it automatically. Real cellular/WhatsApp activity interrupts a test.
 - The lab keeps the screen awake while visible; the overlay does so during its short active session. Leaving the lab and ending the overlay restores ordinary screen timeout.
 
 The simulator tests UI, recognition and lifecycle without another phone. It cannot prove deprecated Telecom call-control effects or Google Phone's actual incoming-call screen policy. For platform-level call simulation, an Android emulator can also receive `adb -s emulator-5554 emu gsm call 5550100` and end it with `adb -s emulator-5554 emu gsm cancel 5550100`; this is emulator-only, not a way to inject calls into the physical Pixel.
+
+Optional voice enrollment is a separate future feature: this build does not identify speakers, store a voice profile, train a model or separate your voice from a crowd. See [voice accuracy tradeoffs and evaluation](docs/VOICE-ACCURACY.md).
 
 ## Remaining real-call checklist
 
