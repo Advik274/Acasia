@@ -1,4 +1,45 @@
-# v0.4.1 device checks — 2026-12-07
+# Device checks
+
+## v0.4.2 — 2026-12-08
+
+Device: Pixel 7 Pro, Android 17 / API 37. Installed versionCode 6 over the existing debug installation, preserving its signature/settings. Google Phone and the user's selected Google assistant were unchanged. Shizuku was running as shell UID 2000 and Acasia was authorized. The own-package permission setup reported success.
+
+All checks below used the isolated TEST provider, not a cellular call. Before the microphone test, the screen was deliberately locked. No credentials were entered or lock settings disabled.
+
+| Check | Observed result |
+| --- | --- |
+| Initially secure keyguard showing, input restricted | Passed |
+| Shizuku launches restricted non-floating panel above keyguard | Passed: showing=true, inputRestricted=true, occluded=true; fresh episode diagnostic deviceLocked=true |
+| Actual microphone access while locked | Passed: RECORD_AUDIO running plus recognizer ready/speech-onset callbacks |
+| Audio capture not silenced by Android | Passed: active VOICE_RECOGNITION recording config, silenced=false |
+| Original session deadline removes panel and releases capture | Passed: idle, no running Acasia mic app-op, keyguard unoccluded |
+| Locked preview leaves microphone off | Passed |
+| Deliberate power-button screen-off ends session | Passed: idle/mic off; app-op no longer running at the two-second check |
+| Temporary USB stay-awake restored | Passed: original value 0 |
+
+An initial RESUMED lifecycle check inside onResume skipped session startup. Starting in onPostResume corrected it. A dedicated non-floating manifest Activity now owns locked presentation. The UI reports Starting until the recognizer's ready callback; a launch request alone is not treated as microphone proof. Raw audio, transcripts and private screenshots were not committed.
+
+Debug build and lint passed (0 errors, 23 warnings); 28 JUnit tests passed. Twelve new tests cover exact wake phrases, negation/unrelated speech, Hindi aliases, partial/absent/invalid confidence, competing hypotheses and bounded repeat confirmation. The original 18 harness assertions are preserved and run by CI.
+
+### Reproduce without a second phone
+
+Open the call test lab, choose **Locked-screen test in 8 seconds + microphone**, then press power to lock. Start/authorize Shizuku first for automatic launch on this Pixel. The microphone-off variant only previews the panel. Say **Acasia answer**; if confidence is unavailable, repeat the same wake-command when prompted. Only sandbox state changes.
+
+For a developer with an authorized ADB connection, the debug APK also provides signature-DUMP-protected sandbox broadcasts:
+
+```text
+adb shell am broadcast -n com.acasia.calls/.DebugCallReceiver -a com.acasia.calls.DEBUG_PREVIEW
+adb shell am broadcast -n com.acasia.calls/.DebugCallReceiver -a com.acasia.calls.DEBUG_MIC
+adb shell am broadcast -n com.acasia.calls/.DebugCallReceiver -a com.acasia.calls.DEBUG_STOP
+```
+
+The receiver exists only in src/debug; it never exposes real call controls and requires android.permission.DUMP, which ordinary third-party apps do not hold. DEBUG_MIC starts actual on-device recognition for the bounded sandbox session. End it with DEBUG_STOP or the panel's Dismiss button.
+
+### Still unverified
+
+Real incoming-call capture contention (including Google Phone Quick Phrases), native answer/decline outcome and speaker routing, locked real-call transitions, noise accuracy, bilingual model quality, other OEMs and battery use. The user's earlier screenshot establishes an incoming-call overlay after unlock and ambiguous recognition feedback, not a measured root cause or speech score. Test results above must not be extrapolated into perfect recognition or successful real-call control.
+
+## v0.4.1 device checks — 2026-12-07
 
 Device: Google Pixel 7 Pro, Android 17 / API 37. The existing v0.4.0 installation was upgraded to versionCode 5 / versionName 0.4.1 with its existing debug signing identity. Google Phone remained the default dialer; the user's selected Google assistant was not changed.
 

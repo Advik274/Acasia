@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2 — Locked call panel and command guard (2026-12-08)
+
+- Added optional user-authorized Shizuku API/provider integration for fixed own-package permission setup and locked-call panel launch. One-shot UserServices stop after completion; no arbitrary command endpoint or credential dismissal.
+- Added a restricted non-floating LockedCallActivity above secure keyguard. Start capture in onPostResume, fixing a lifecycle check that previously skipped listening in the locked panel. Report Starting separately from recognizer-ready callbacks.
+- Require Acasia + exact command by default; reject unrelated speech/negation and competing hypotheses. Handle absent confidence with one bounded matching repeat. Disable the guard to allow bare commands with valid scores.
+- Added twelve command/confirmation tests and redacted capture/rejection diagnostics. No voice enrollment, speaker identification or noise separation is implemented.
+- Added delayed locked-screen sandbox tests and debug-only DUMP-protected ADB sandbox broadcasts. Real call controllers remain inaccessible from test actions.
+- VersionCode 6 / versionName 0.4.2. Debug build, lint (0 errors / 23 warnings), 28 unit tests and Pixel secure-keyguard sandbox checks pass; actual call outcomes and noisy-speech accuracy remain unverified.
+
 ## 0.4.1 — Persistent call overlay (2026-12-07)
 
 - Replaced the display-permission Activity imitation with a real non-focusable application overlay owned by a bounded microphone foreground service. Opening Phone no longer pauses its Activity owner and destroys capture.
