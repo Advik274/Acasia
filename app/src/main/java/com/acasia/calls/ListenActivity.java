@@ -1,21 +1,50 @@
 package com.acasia.calls;
-import android.os.Bundle;
+
+import android.os.*;
 import android.view.*;
+import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.color.DynamicColors;
+
+/** Visible launch bridge for the overlay FGS, or a foreground-only fallback panel. */
 public class ListenActivity extends AppCompatActivity {
- private CallSession session;
- @Override public void onCreate(Bundle b){DynamicColors.applyToActivityIfAvailable(this);super.onCreate(b);
-  String action=getIntent().getAction();
-  if((Config.PREFIX+"START").equals(action)){
-   if(!Config.authorized(this,getIntent())||"NATIVE".equals(SettingsRepository.mode(this))||!SettingsRepository.cellular(this)||!CallStateMonitor.isRinging(this)){finish();return;}
-   CallSessionManager.prepare(this,"CELLULAR");if(!"CELLULAR".equals(CallSessionManager.source(this))){finish();return;}
-  }else if(!(Config.PREFIX+"NATIVE").equals(action)||!CallSessionManager.valid(this,getIntent().getStringExtra("episode")==null?"":getIntent().getStringExtra("episode"))){finish();return;}
-  if(!CallSession.verified(this)){finish();return;}
-  setShowWhenLocked(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);getWindow().setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);setFinishOnTouchOutside(false);
-  session=new CallSession(this,getIntent().getStringExtra("caller"),this::finish);setContentView(session.view());getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.90),WindowManager.LayoutParams.WRAP_CONTENT);
- }
- @Override protected void onResume(){super.onResume();if(session!=null&&!isFinishing())session.start();}
- @Override protected void onPause(){if(session!=null)session.dispose();finish();super.onPause();}
- @Override protected void onDestroy(){if(session!=null)session.dispose();super.onDestroy();}
+    private CallSession session;
+    private boolean launching, serviceOwned;
+    @Override public void onCreate(Bundle saved){
+        DynamicColors.applyToActivityIfAvailable(this);super.onCreate(saved);
+        String action=getIntent().getAction();
+        if((Config.PREFIX+"START").equals(action)){
+            if(!Config.authorized(this,getIntent())||"NATIVE".equals(SettingsRepository.mode(this))||!SettingsRepository.cellular(this)||!CallStateMonitor.isRinging(this)){finish();return;}
+            CallSessionManager.prepare(this,"CELLULAR");
+            if(!"CELLULAR".equals(CallSessionManager.source(this))){finish();return;}
+        }else if(!(Config.PREFIX+"NATIVE").equals(action)||!CallSessionManager.valid(this,getIntent().getStringExtra("episode")==null?"":getIntent().getStringExtra("episode"))){finish();return;}
+        if(!CallSession.verified(this)){finish();return;}
+        setShowWhenLocked(true);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);getWindow().setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);setFinishOnTouchOutside(false);
+        TextView launching=new TextView(this);launching.setText("Opening Acasia call overlay…");launching.setPadding(24,24,24,24);setContentView(launching);
+    }
+    @Override protected void onResume(){
+        super.onResume();if(isFinishing())return;
+        if(session!=null){session.start();return;}
+        if(launching)return;
+        launching=true;
+        ResultReceiver ready=new ResultReceiver(new Handler(Looper.getMainLooper())){
+            @Override protected void onReceiveResult(int result,Bundle data){
+                if(isDestroyed())return;
+                if(result==1){serviceOwned=true;finish();}
+                else if(!isFinishing())fallback();
+            }
+        };
+        if(!CallOverlayService.launch(this,CallSessionManager.id(this),ready))fallback();
+    }
+    private void fallback(){
+        if(session!=null||!CallSession.verified(this)||!CallSessionManager.valid(this,CallSessionManager.id(this))){finish();return;}
+        session=new CallSession(this,getIntent().getStringExtra("caller"),this::finish);setContentView(session.view());
+        getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.92),WindowManager.LayoutParams.WRAP_CONTENT);
+        if(getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))session.start();
+    }
+    @Override protected void onPause(){
+        if(PresentationPolicy.stopOnActivityPause(serviceOwned)&&session!=null){session.dispose();finish();}
+        super.onPause();
+    }
+    @Override protected void onDestroy(){if(session!=null)session.dispose();super.onDestroy();}
 }
