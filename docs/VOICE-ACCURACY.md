@@ -1,18 +1,39 @@
-# Voice accuracy and optional enrollment
+# Direct commands and local voice matching
 
-Status 2026-12-08: v0.4.2 uses Android's installed on-device speech recognizer plus exact phrase/confidence/confirmation policies. It does not implement a dedicated keyword model, speaker verification, voice enrollment or acoustic source separation. Pixel Quick Phrases parity has not been measured.
+v0.4.3, 2026-12-08. Speak **Answer**, **utha le**, **call kaat do** or another exact configured alias. Acasia/assistant is not a required prefix. An optional Acasia wake-prefix setting remains available in Settings.
 
-Keyword recognition estimates **what was said**. Speaker verification estimates **whether a voice matches an enrolled profile**. Combining them is a plausible future design, not a guarantee that only the owner can trigger commands. Enrollment usually creates a voice embedding using a pretrained model, rather than training a large model from scratch.
+## What the profile does
 
-| Potential benefit | Cost or limitation |
-| --- | --- |
-| Fewer commands accepted from nearby speakers | Very short words offer little evidence about speaker identity. |
-| Optional owner-specific gate, processed locally | Enrollment flow, model size, CPU/latency and profile storage add complexity. |
-| Adjustable match threshold | Higher thresholds can reject the owner's voice in noise, illness or at a distance. Lower thresholds admit more other speakers. |
-| Profile can be reset/deleted | Similar voices and replayed recordings may still match; it is unsuitable as device authentication. |
+The four-step enrollment computes a voice fingerprint using the pretrained 3D-Speaker CAM++ VoxCeleb model. Three samples must be mutually consistent, and a fourth held-out sample must match their normalized mean before saving. This creates a speaker embedding; it does not train a new speech recognizer or teach Android how to spell a phrase.
 
-Google documents voice-model creation from setup clips and warns about similar voices/recordings in its [Voice Match explanation](https://support.google.com/gemini/answer/14579631?hl=en-IN). [Sherpa-ONNX](https://k2-fsa.github.io/sherpa/onnx/speaker-identification/) provides pretrained speaker-recognition models and Android examples, making it one candidate for an offline prototype. Model weights need their own license/privacy/size review before distribution.
+The private, atomic, no-backup file stores a model identifier and 512 floats only. It is incompatible with another model version/dimension. Delete/disable/re-enroll controls are separate. Leaving setup or receiving a call cancels the current capture. Completed fingerprints remain in an Activity ViewModel across pauses/rotation, in RAM only, and are cleared when setup is closed or the process dies. Voice matching stays off until the user enables it.
 
-Suggested future design: opt-in local enrollment, app-private profile storage with backups disabled, explicit delete/reset, no raw audio retention by default, then combine call-gated keyword recognition with a calibrated speaker score. Manual call buttons remain available when verification fails. Noise filtering/source separation is a separate problem; matching an identity does not remove background speakers.
+Each step has a different short phrase, with a Different phrase option. Capture begins after the Listening indicator, lasts up to eight seconds, and can be finished manually. The live meter distinguishes quiet input and clipping. A reduced energy floor accepts softer processed speech; missing voice detection preserves the full recognition input instead of truncating it to 40 milliseconds. These audio checks do not measure recognition confidence or identify a speaker.
 
-Before claiming accuracy, measure command recall and false activations on quiet/noisy/TV/conversation negatives, own and other speakers, different distances, English/Hindi/Hinglish and real ringtone/microphone contention. Record enrollment rejection rates, latency and battery/RAM. No enrollment recordings or such benchmarks have been collected for this release.
+Initial cosine threshold: 0.55. This is an experimental policy threshold, not a probability or a calibrated security/accuracy guarantee. Public upstream samples yielded same-speaker similarities about 0.599 and 0.658 versus 0.142 for one different-speaker pair. That small smoke test is not population validation. Synthetic long-to-short fixtures also matched; the owner's accent/noise performance still needs testing.
+
+## Recognition and identity share one input
+
+On Android 13+, one owned 16-kHz mono AudioRecord captures a bounded utterance. Android's on-device SpeechRecognizer receives that PCM through EXTRA_AUDIO_SOURCE. Speaker verification uses the captured command audio, rather than a second competing microphone. A silent synthetic trailer must be recognized before results are trusted, so an implementation ignoring supplied audio fails closed. It is never played through the phone speaker or retained in the displayed command.
+
+Whole-input confidence scores include this synthetic check and are not treated as calibrated command confidence. If aligned Android word-level quality is available, medium-high/high word evidence may accept an exact unambiguous alias. Otherwise the app requires one independently recognized matching repeat within seven seconds and the session deadline. Owner matching, when enabled, must pass for both utterances. Low/invalid usable confidence, negation, unrelated/extra words and conflicting actions are rejected. No arbitrary substring or fuzzy command matching.
+
+Without owner matching, unsupported enhanced input may fall back once to the standard on-device recognizer. An enabled owner gate never falls back to unverified speech. No cloud recognition is used.
+
+In the standard path, an all-zero score vector without word evidence is treated as unusable confidence and requires an independent matching repeat. This cannot execute on the first utterance. Nonzero low scores, low word evidence, invalid scores and conflicting commands remain rejected. Loudness is not recognition confidence.
+
+## Noise and ringtone
+
+The phone's own ringtone can enter its microphone. AcousticEchoCanceler and NoiseSuppressor are requested for the owned recording session when the device provides them. Their availability/effectiveness varies; they do not guarantee ringtone removal, separate a target speaker from a crowd or prevent replay/similar-voice matches.
+
+Enrollment requires useful amplitude and rejects very short, silent or heavily clipped samples. Short command words provide less identity evidence. Ringtone/noise can still cause rejection. Native device tests include generated ringtone-only input and negative speech; they do not measure actual acoustic echo while Google Phone rings.
+
+## Voice lab
+
+The lab shows the current recognized text, matched/rejected command, explanation and actual **simulated** outcome. A repeat prompt leaves Performed empty until confirmation succeeds. No real Telecom, Tasker or WhatsApp action is allowed from the TEST provider. Text is limited to the current test view in RAM and clears on leaving; it is not written to diagnostics, files, Git or analytics.
+
+## Sources and next measurements
+
+[Android supplied audio](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_AUDIO_SOURCE), [word recognition parts](https://developer.android.com/reference/android/speech/RecognitionPart), [echo cancellation](https://developer.android.com/reference/android/media/audiofx/AcousticEchoCanceler), [noise suppression](https://developer.android.com/reference/android/media/audiofx/NoiseSuppressor), [Sherpa-ONNX speaker models](https://k2-fsa.github.io/sherpa/onnx/speaker-identification/) and the bundled model/license cards identify the owning APIs/model.
+
+Before claiming broad accuracy, measure real owners and other speakers, quiet/ringtone/TV/conversation conditions, distance, English/Hindi/Hinglish, misses, false activations, replay behavior, latency, RAM and battery. Google itself warns that similar or recorded voices can match [Voice Match](https://support.google.com/gemini/answer/14579631?hl=en-IN). This release does not claim biometric authentication or Pixel-level accuracy.

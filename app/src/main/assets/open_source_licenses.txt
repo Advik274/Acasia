@@ -250,3 +250,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+Offline voice components (0.4.3)
+Sherpa-ONNX 2.0.3: Apache-2.0, Xiaomi Corporation and contributors.
+3D-Speaker CAM++ VoxCeleb model: Apache-2.0 per publisher ModelScope v1.0.2 model card.
+ONNX Runtime 1.28.2: MIT, Microsoft Corporation; third-party notices retained.
+kaldi-native-fbank 1.23.1 and kissfft retain their upstream notices.
+Full notices and model cards are included in assets/voice-licenses/.

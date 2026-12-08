@@ -2,66 +2,57 @@ package com.acasia.calls;
 
 import android.Manifest;
 import android.content.Intent;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.view.Gravity;
+import android.os.*;
+import android.view.View;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.DynamicColors;
 
-/** A labeled incoming-call scene and event controls; never a real dialer. */
+/** Voice-first sandbox with an ephemeral explanation of recognition, decision and simulated outcome. */
 public final class TestCallActivity extends AppCompatActivity {
-    private LinearLayout layout;
-    private TextView result;
-    private final Runnable onChange=this::refresh;
+    private TextView heard,matched,performed,detail,state;
+    private LinearLayout live;
+    private MaterialButton start;
+    private CallSession session;
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private final Runnable expire=()->TestCallProvider.end(this,"Simulated caller disconnected after timeout");
+    private final Runnable traceChanged=this::refresh;
     @Override public void onCreate(Bundle saved){
-        DynamicColors.applyToActivityIfAvailable(this);super.onCreate(saved);getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        ScrollView scroll=new ScrollView(this);layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setGravity(Gravity.CENTER_HORIZONTAL);layout.setPadding(dp(20),dp(20),dp(20),dp(20));scroll.addView(layout);setContentView(scroll);
-        ViewCompat.setOnApplyWindowInsetsListener(scroll,(v,insets)->{androidx.core.graphics.Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});
-        label("ACASIA CALL TEST LAB",22);
-        label("SIMULATION · real phone calls are never answered, declined or dialed here.",15);
-        TextView caller=label("Incoming test call\n\nDemo caller\nTest device",26);caller.setPadding(0,dp(16),0,dp(100));
-        result=label(TestCallProvider.outcome(),16);
-        button("Start overlay preview · microphone OFF",()->begin(false));
-        button("Start test call + microphone",()->{
-            if(!PermissionManager.has(this,Manifest.permission.RECORD_AUDIO)){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},8);return;}
-            begin(true);
-        });
-        label("The microphone test is optional and starts only after your tap. It uses installed offline recognition for up to the configured session timeout. No audio is stored.",14);
-        button("Locked-screen test in 8 seconds - microphone OFF",()->scheduleLocked(false));
-        button("Locked-screen test in 8 seconds + microphone",()->scheduleLocked(true));
-        button("Simulate answer in Phone",()->end("Simulated answer in underlying call screen"));
-        button("Simulate decline in Phone",()->end("Simulated decline in underlying call screen"));
-        button("Simulate missed call / caller disconnect",()->end("Simulated caller disconnected"));
-        button("Send duplicate incoming event",()->{if(TestCallProvider.ringing())CallSessionManager.offer(this,"TEST",null);refresh();});
-        button("Open device dial pad · no call placed",()->{try{startActivity(new Intent(Intent.ACTION_DIAL));}catch(RuntimeException e){result.setText("Dial pad unavailable");}});
-        button("Refresh test outcome",this::refresh);
-        button("Stop test and dismiss overlay",()->end("Test stopped"));
-        label("With display-over-apps permission, the overlay should remain while you open the dial pad or another app. Authorize Shizuku for the automatic locked-screen test, then press power during its countdown. Sandbox tests do not establish real-call control or noisy speech accuracy.",14);
+        DynamicColors.applyToActivityIfAvailable(this);super.onCreate(saved);LinearLayout body=ScreenUi.column(this);
+        ScreenUi.text(body,"Voice lab",32,true);ScreenUi.text(body,"See what it heard and what happened.",16,false);
+        LinearLayout controls=ScreenUi.card(body);ScreenUi.text(controls,"SANDBOX · NO REAL CALL ACTIONS",12,true);state=ScreenUi.text(controls,"Ready when you are",21,true);
+        live=ScreenUi.column(this);controls.addView(live);
+        start=ScreenUi.button(controls,"Start voice test",false,()->{if(session!=null)stopLocal("Test stopped");else begin(false);});
+        ScreenUi.text(controls,"Say Answer, utha le or call kaat do. Test words stay on this screen only; nothing is saved.",14,false);
+        LinearLayout words=ScreenUi.card(body);ScreenUi.text(words,"1 · HEARD",12,true);heard=ScreenUi.text(words,"",26,true);heard.setTextIsSelectable(true);
+        LinearLayout decisions=ScreenUi.card(body);ScreenUi.text(decisions,"2 · COMMAND",12,true);matched=ScreenUi.text(decisions,"",22,true);ScreenUi.text(decisions,"3 · PERFORMED",12,true);performed=ScreenUi.text(decisions,"",18,false);detail=ScreenUi.text(decisions,"",14,false);
+        ScreenUi.button(body,"Clear test results",true,TestTrace::clear);
+        LinearLayout display=ScreenUi.column(this);display.setVisibility(View.GONE);
+        ScreenUi.button(body,"Overlay and lock-screen tests",true,()->display.setVisibility(display.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));body.addView(display);
+        ScreenUi.text(display,"Display tests use the same isolated call simulator. No real call is placed or controlled.",14,false);
+        ScreenUi.button(display,"Preview overlay · microphone off",true,()->present(false,false));
+        ScreenUi.button(display,"Lock-screen preview in 8 seconds",true,()->present(false,true));
+        ScreenUi.button(display,"Lock-screen voice test in 8 seconds",true,()->present(true,true));
+        ScreenUi.button(display,"Open Phone dial pad",true,()->{try{startActivity(new Intent(Intent.ACTION_DIAL));}catch(RuntimeException e){TestTrace.status("Phone dial pad unavailable");}});
+        ScreenUi.button(display,"Stop display test",true,()->{handler.removeCallbacksAndMessages(null);TestCallProvider.end(this,"Display test stopped");});
+        setContentView(AppNavigation.wrap(this,ScreenUi.scroll(this,body),"LAB"));refresh();
     }
-    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private TextView label(String text,int size){TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setGravity(Gravity.CENTER);v.setPadding(0,dp(8),0,dp(8));layout.addView(v);return v;}
-    private void button(String text,Runnable run){MaterialButton b=new MaterialButton(this);b.setText(text);b.setOnClickListener(v->run.run());layout.addView(b,new LinearLayout.LayoutParams(-1,-2));}
-    private void begin(boolean microphone){
-        if(!TestCallProvider.start(this,microphone)){result.setText("Test refused: enable Acasia and end any existing real/test call first.");return;}
-        handler.removeCallbacks(expire);handler.postDelayed(expire,SettingsRepository.timeout(this)*1000L);
-        startActivity(CallSessionManager.intent(this));refresh();
+    private boolean microphonePermission(){if(PermissionManager.has(this,Manifest.permission.RECORD_AUDIO))return true;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},8);TestTrace.status("Grant microphone access, then start the test again.");return false;}
+    private void begin(boolean supplied){
+        if(!microphonePermission())return;stopLocal("Previous test ended");TestTrace.clear();
+        if(!TestCallProvider.start(this,true)){TestTrace.status("Test unavailable. Enable Acasia and end any active call first.");return;}
+        if(supplied)TestCallProvider.useProfile();
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);session=new CallSession(this,"Demo caller",()->{session=null;live.removeAllViews();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);start.setText("Start voice test");refresh();});live.addView(session.view(true));start.setText("Stop test");session.start();refresh();
     }
-    private void scheduleLocked(boolean microphone){
-        if(microphone&&!PermissionManager.has(this,Manifest.permission.RECORD_AUDIO)){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},8);return;}
-        end("Preparing locked-screen test. Press the power button to lock now.");
-        handler.postDelayed(()->{if(TestCallProvider.start(this,microphone)){handler.postDelayed(expire,SettingsRepository.timeout(this)*1000L);CallSessionManager.present(this);}else result.setText("Test refused while another call is active");},8000);
+    private void stopLocal(String reason){if(session!=null){session.dispose();session=null;live.removeAllViews();}getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);TestCallProvider.end(this,reason);if(start!=null)start.setText("Start voice test");}
+    private void present(boolean mic,boolean locked){
+        if(mic&&!microphonePermission())return;stopLocal("Preparing display test");handler.removeCallbacksAndMessages(null);
+        Runnable show=()->{if(TestCallProvider.start(this,mic))CallSessionManager.present(this);};
+        if(locked){TestTrace.status("Press power to lock now. The test starts in 8 seconds.");handler.postDelayed(show,8000);}else show.run();
     }
-    private void end(String reason){handler.removeCallbacksAndMessages(null);TestCallProvider.end(this,reason);refresh();}
-    private void refresh(){if(result!=null)result.setText(TestCallProvider.outcome());}
-    @Override protected void onStart(){super.onStart();TestCallProvider.watch(onChange);}
-    @Override protected void onStop(){TestCallProvider.unwatch(onChange);super.onStop();}
-    @Override protected void onResume(){super.onResume();refresh();}
-    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(!isChangingConfigurations())TestCallProvider.end(this,"Test lab closed");super.onDestroy();}
+    private void refresh(){if(heard==null)return;heard.setText(TestTrace.heard);matched.setText(TestTrace.matched);performed.setText(TestTrace.performed);detail.setText(TestTrace.detail);state.setText(session!=null?"Voice test running":Config.prefs(this).getBoolean("owner_voice",false)?"Your voice profile is enabled":"Ready · voice matching off");}
+    @Override protected void onStart(){super.onStart();TestTrace.open(traceChanged);refresh();}
+    @Override protected void onPause(){if(session!=null)stopLocal("Voice test stopped when leaving the screen");super.onPause();}
+    @Override protected void onStop(){TestTrace.close(traceChanged);super.onStop();}
+    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(session!=null)stopLocal("Voice lab closed");super.onDestroy();}
 }

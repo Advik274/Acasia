@@ -24,6 +24,7 @@ final class CellularCallProvider {
     }
     static void event(Context c) {
         Snapshot s=snapshot(c);
+        if(!s.idle())VoiceEnrollment.interrupt();
         if("TEST".equals(CallSessionManager.source(c)))for(int state:s.states)if(state!=0){TestCallProvider.end(c,"Real phone activity interrupted the test");break;}
         if(s.idle()) { CallSessionManager.ended(c,"CELLULAR"); return; }
         if(s.ringingId()<0) { CallSession.invalidate(); return; }
