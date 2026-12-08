@@ -23,7 +23,7 @@ public final class TestCallActivity extends AppCompatActivity {
         LinearLayout controls=ScreenUi.card(body);ScreenUi.text(controls,"SANDBOX · NO REAL CALL ACTIONS",12,true);state=ScreenUi.text(controls,"Ready when you are",21,true);
         live=ScreenUi.column(this);controls.addView(live);
         start=ScreenUi.button(controls,"Start voice test",false,()->{if(session!=null)stopLocal("Test stopped");else begin(false);});
-        ScreenUi.text(controls,"Say Answer, utha le or call kaat do. Test words stay on this screen only; nothing is saved.",14,false);
+        ScreenUi.text(controls,"Say Answer, utha le or call kaat do. Controls mirror the configured mode; unsupported actions keep listening. Words stay on this screen only. Redacted technical metadata appears in Diagnostics.",14,false);
         LinearLayout words=ScreenUi.card(body);ScreenUi.text(words,"1 · HEARD",12,true);heard=ScreenUi.text(words,"",26,true);heard.setTextIsSelectable(true);
         LinearLayout decisions=ScreenUi.card(body);ScreenUi.text(decisions,"2 · COMMAND",12,true);matched=ScreenUi.text(decisions,"",22,true);ScreenUi.text(decisions,"3 · PERFORMED",12,true);performed=ScreenUi.text(decisions,"",18,false);detail=ScreenUi.text(decisions,"",14,false);
         ScreenUi.button(body,"Clear test results",true,TestTrace::clear);

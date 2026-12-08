@@ -15,6 +15,7 @@ final class TestCallProvider {
     static void unwatch(Runnable observer){observers.remove(observer);}
     private static void changed(){for(Runnable observer:new ArrayList<>(observers))observer.run();}
     static boolean start(Context c, boolean withMicrophone) {
+        CallSessionManager.reconcile(c,false);
         if (!CallSessionManager.id(c).isEmpty() && !"TEST".equals(CallSessionManager.source(c))) return false;
         for (int state : CellularCallProvider.snapshot(c).states) if (state != 0) return false;
         end(c, "Previous test ended");
@@ -24,6 +25,7 @@ final class TestCallProvider {
         return true;
     }
     static boolean ringing() { return ringing; }
+    static boolean available(Context c,String action){String route=CallPolicy.route(SettingsRepository.mode(c),action,"ANSWER".equals(action)||"DECLINE".equals(action));return "NATIVE".equals(route)||"TASKER".equals(route)&&TaskerBridge.installed(c);}
     static boolean microphone() { return microphone; }
     static void useProfile(){profileMode=true;}
     static boolean profileMode(){return profileMode;}

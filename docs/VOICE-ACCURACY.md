@@ -1,6 +1,6 @@
 # Direct commands and local voice matching
 
-v0.4.4, 2026-12-08. Speak **Answer**, **utha le**, **call kaat do** or another exact configured alias. Acasia/assistant is not a required prefix. An optional Acasia wake-prefix setting remains available in Settings.
+v0.4.5, 2026-12-08. Speak **Answer**, **utha le**, **call kaat do** or another exact configured alias. Acasia/assistant is not a required prefix. An optional Acasia wake-prefix setting remains available in Settings.
 
 ## What the profile does
 
@@ -14,11 +14,11 @@ Initial cosine threshold: 0.55. This is an experimental policy threshold, not a 
 
 ## Recognition and identity share one input
 
-On Android 13+, one owned 16-kHz mono AudioRecord captures a bounded utterance. Android's on-device SpeechRecognizer receives that PCM through EXTRA_AUDIO_SOURCE. Speaker verification uses the captured command audio, rather than a second competing microphone. A silent synthetic trailer must be recognized before results are trusted, so an implementation ignoring supplied audio fails closed. It is never played through the phone speaker or retained in the displayed command.
+On Android 13+, one owned 16-kHz mono AudioRecord captures a bounded utterance. Android's on-device SpeechRecognizer receives that PCM through EXTRA_AUDIO_SOURCE. Speaker verification uses the captured command audio, rather than a second competing microphone. A digitally appended synthetic spoken suffix must be recognized before results are trusted. It contains speech, is never played through the phone speaker, and is removed from displayed commands. This is a compatibility heuristic, not an Android capability handshake or cryptographic source guarantee. A missing marker can also be a recognition/extraction failure.
 
-Whole-input confidence scores include this synthetic check and are not treated as calibrated command confidence. If aligned Android word-level quality is available, medium-high/high word evidence may accept an exact unambiguous alias. When usable confidence is absent, an exact unambiguous final command also acts on the first utterance. No repeat confirmation is requested. Owner matching, when enabled, must pass for that utterance. Low/invalid usable confidence, negation, unrelated/extra words and conflicting actions are rejected. No arbitrary substring or fuzzy command matching.
+Whole-input confidence scores include this synthetic check and are not calibrated command confidence. In v0.4.5 a genuine nonzero low aggregate score remains a conservative veto when word evidence is unavailable; it is no longer rewritten to unknown. A high augmented-input score still cannot establish command quality. This can cause additional misses and needs comparison testing. If aligned Android word-level quality is available, medium-high/high word evidence may accept an exact unambiguous alias. When usable confidence is absent, an exact unambiguous final command also acts on the first utterance. No repeat confirmation is requested. Owner matching, when enabled, must pass for that utterance. Low/invalid usable confidence, negation, unrelated/extra words and conflicting actions are rejected. No arbitrary substring or fuzzy command matching.
 
-Without owner matching, unsupported enhanced input may fall back once to the standard on-device recognizer. An enabled owner gate never falls back to unverified speech. No cloud recognition is used.
+Without owner matching, the default automatic path may fall back once to the standard on-device recognizer. Debug-only comparison settings can force current supplied audio without fallback or standard recognition. An enabled owner gate ignores the standard option. An enabled owner gate never falls back to unverified speech. No cloud recognition is used.
 
 In the standard path, an all-zero score vector without word evidence is treated as unavailable confidence. An exact unambiguous final command can execute on the first utterance, as requested for v0.4.4. Nonzero low scores, low word evidence, invalid scores and conflicting commands remain rejected. Loudness is not recognition confidence. Removing repeat confirmation can increase accidental activation when the recognizer supplies no quality evidence; direct command recognition does not establish speaker identity.
 
@@ -37,3 +37,9 @@ The lab shows the current recognized text, matched/rejected command, explanation
 [Android supplied audio](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_AUDIO_SOURCE), [word recognition parts](https://developer.android.com/reference/android/speech/RecognitionPart), [echo cancellation](https://developer.android.com/reference/android/media/audiofx/AcousticEchoCanceler), [noise suppression](https://developer.android.com/reference/android/media/audiofx/NoiseSuppressor), [Sherpa-ONNX speaker models](https://k2-fsa.github.io/sherpa/onnx/speaker-identification/) and the bundled model/license cards identify the owning APIs/model.
 
 Before claiming broad accuracy, measure real owners and other speakers, quiet/ringtone/TV/conversation conditions, distance, English/Hindi/Hinglish, misses, false activations, replay behavior, latency, RAM and battery. Google itself warns that similar or recorded voices can match [Voice Match](https://support.google.com/gemini/answer/14579631?hl=en-IN). This release does not claim biometric authentication or Pixel-level accuracy.
+
+## Listening recovery and diagnostics
+
+Unsupported actions, rejected speech and transient errors retry with 0.5–2-second delay until the original 5–30-second deadline. No repeat confirmation is required. Permission/model failures allow manual retry after correction; missing permission does not start capture. Restarting an attempt invalidates its listener token so late callbacks cannot act in a new attempt. Listening still has capture/processing gaps in the current shared-input implementation.
+
+A bounded app-private history retains 20 episodes and 96 metadata events per episode: timings, engine/language, capture duration/energy, extraction failure category, confidence/word evidence, speaker quality/similarity, policy decision, and action origin/request outcome. No transcripts/audio/caller names/numbers/tokens are accepted by the trace fields. See VOICE-RELIABILITY.md. More retries increase exposure to accidental activations; this release does not establish noise accuracy.
