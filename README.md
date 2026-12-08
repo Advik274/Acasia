@@ -1,4 +1,4 @@
-# Acasia 0.4.3 — Personal voice and a clearer call assistant
+# Acasia 0.4.4 — Personal voice and a clearer call assistant
 
 An experimental, open-source Android incoming-call assistant. Say **Answer**, **utha le**, **Decline** or **call kaat do** directly. No assistant name is required by default. Google Phone stays your dialer.
 
@@ -7,10 +7,10 @@ An experimental, open-source Android incoming-call assistant. Say **Answer**, **
 ## What changed
 
 - A Home dashboard with readiness, quick actions and responsive layouts; Home / Voice lab / Settings navigation replaces the settings-list landing page.
-- A voice lab showing **Heard → Command → Performed**, including rejection or repeat-confirmation feedback. Test actions are simulated and cannot control a real call.
+- A voice lab showing **Heard → Command → Performed**, including command acceptance or rejection feedback. Test actions are simulated and cannot control a real call.
 - Optional local voice enrollment: three consistent samples plus a held-out check. Save a fingerprint, check it, enable it or delete it. No enrollment audio is saved.
 - One microphone input supplies Android offline recognition and, when enabled, speaker matching. Device echo cancellation/noise suppression are requested where supported. They do not guarantee ringtone removal.
-- Direct English/Hindi/Hinglish aliases and conservative handling of uncertainty. Aligned high word confidence may act directly; unavailable command confidence requires one matching repeat within seven seconds and the original session deadline.
+- Direct English/Hindi/Hinglish aliases and conservative handling of uncertainty. Exact, unambiguous final commands act on the first utterance, including when confidence is unavailable. Low usable confidence and competing commands remain rejected.
 - A dedicated emulator launcher and emulator-only incoming-call scripts, alongside the built-in sandbox.
 
 ## Start here
@@ -18,7 +18,7 @@ An experimental, open-source Android incoming-call assistant. Say **Answer**, **
 1. Install the debug APK from Releases over the previous locally signed Acasia debug release. Package/signing identity and saved aliases/token are preserved. CI debug signing is temporary; use the attached release APK for this installation.
 2. Open **Settings** and grant phone, microphone and notification permissions. Enable Acasia and Cellular calls. Native Android mode works without Tasker where legacy Telecom APIs permit it.
 3. Allow overlay above Phone. For the tested locked-screen launch path, start Shizuku and authorize Acasia in Settings. Its fixed permission/launch helper leaves secure keyguard enabled. It does not grant every permission or dismiss credentials.
-4. Open **Voice lab**, tap **Start voice test**, then speak a saved phrase. See exactly what was heard, what matched and what the sandbox performed. Repeat once when prompted. No second phone is needed.
+4. Open **Voice lab**, tap **Start voice test**, then speak a saved phrase. See exactly what was heard, what matched and what the sandbox performed. No repeat confirmation is required. No second phone is needed.
 5. For personal voice matching, open **Set up my voice profile**. Wait for **Listening**, read each short phrase naturally, then tap **Finish sample** (eight seconds maximum). Use **Different phrase** if needed. Completed samples survive a pause/rotation in memory. After four accepted samples, tap **Use my voice profile for direct commands**. Use **Manage saved voice** to check, disable or delete it.
 
 Install English (India) and Hindi (India) offline speech models through the device's speech service. Availability and automatic language switching depend on that service. Acasia creates only an on-device recognizer and has no INTERNET permission or cloud fallback. A recognizer's presence alone does not prove its language models are installed.
@@ -45,7 +45,7 @@ The overlay uses a bounded microphone foreground service. A restricted non-float
 
 ## Build and test
 
-Package `com.acasia.calls`, versionCode 7, minSdk 31, target/compile SDK 37.0. Personal voice capture requires Android 13+ and a compatible supplied-audio on-device recognizer. Without owner matching, incompatible enhanced input can fall back once to standard offline recognition; an enabled owner gate is never bypassed.
+Package `com.acasia.calls`, versionCode 8, minSdk 31, target/compile SDK 37.0. Personal voice capture requires Android 13+ and a compatible supplied-audio on-device recognizer. Without owner matching, incompatible enhanced input can fall back once to standard offline recognition; an enabled owner gate is never bypassed.
 
 Use JDK 17+, Gradle wrapper 9.3.1, AGP 9.1.1 and Build Tools 36.0.0:
 

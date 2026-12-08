@@ -1,6 +1,6 @@
 # Direct commands and local voice matching
 
-v0.4.3, 2026-12-08. Speak **Answer**, **utha le**, **call kaat do** or another exact configured alias. Acasia/assistant is not a required prefix. An optional Acasia wake-prefix setting remains available in Settings.
+v0.4.4, 2026-12-08. Speak **Answer**, **utha le**, **call kaat do** or another exact configured alias. Acasia/assistant is not a required prefix. An optional Acasia wake-prefix setting remains available in Settings.
 
 ## What the profile does
 
@@ -16,11 +16,11 @@ Initial cosine threshold: 0.55. This is an experimental policy threshold, not a 
 
 On Android 13+, one owned 16-kHz mono AudioRecord captures a bounded utterance. Android's on-device SpeechRecognizer receives that PCM through EXTRA_AUDIO_SOURCE. Speaker verification uses the captured command audio, rather than a second competing microphone. A silent synthetic trailer must be recognized before results are trusted, so an implementation ignoring supplied audio fails closed. It is never played through the phone speaker or retained in the displayed command.
 
-Whole-input confidence scores include this synthetic check and are not treated as calibrated command confidence. If aligned Android word-level quality is available, medium-high/high word evidence may accept an exact unambiguous alias. Otherwise the app requires one independently recognized matching repeat within seven seconds and the session deadline. Owner matching, when enabled, must pass for both utterances. Low/invalid usable confidence, negation, unrelated/extra words and conflicting actions are rejected. No arbitrary substring or fuzzy command matching.
+Whole-input confidence scores include this synthetic check and are not treated as calibrated command confidence. If aligned Android word-level quality is available, medium-high/high word evidence may accept an exact unambiguous alias. When usable confidence is absent, an exact unambiguous final command also acts on the first utterance. No repeat confirmation is requested. Owner matching, when enabled, must pass for that utterance. Low/invalid usable confidence, negation, unrelated/extra words and conflicting actions are rejected. No arbitrary substring or fuzzy command matching.
 
 Without owner matching, unsupported enhanced input may fall back once to the standard on-device recognizer. An enabled owner gate never falls back to unverified speech. No cloud recognition is used.
 
-In the standard path, an all-zero score vector without word evidence is treated as unusable confidence and requires an independent matching repeat. This cannot execute on the first utterance. Nonzero low scores, low word evidence, invalid scores and conflicting commands remain rejected. Loudness is not recognition confidence.
+In the standard path, an all-zero score vector without word evidence is treated as unavailable confidence. An exact unambiguous final command can execute on the first utterance, as requested for v0.4.4. Nonzero low scores, low word evidence, invalid scores and conflicting commands remain rejected. Loudness is not recognition confidence. Removing repeat confirmation can increase accidental activation when the recognizer supplies no quality evidence; direct command recognition does not establish speaker identity.
 
 ## Noise and ringtone
 
@@ -30,7 +30,7 @@ Enrollment requires useful amplitude and rejects very short, silent or heavily c
 
 ## Voice lab
 
-The lab shows the current recognized text, matched/rejected command, explanation and actual **simulated** outcome. A repeat prompt leaves Performed empty until confirmation succeeds. No real Telecom, Tasker or WhatsApp action is allowed from the TEST provider. Text is limited to the current test view in RAM and clears on leaving; it is not written to diagnostics, files, Git or analytics.
+The lab shows the current recognized text, matched/rejected command, explanation and actual **simulated** outcome. Rejected input leaves Performed empty; accepted commands dispatch immediately. No real Telecom, Tasker or WhatsApp action is allowed from the TEST provider. Text is limited to the current test view in RAM and clears on leaving; it is not written to diagnostics, files, Git or analytics.
 
 ## Sources and next measurements
 

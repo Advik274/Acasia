@@ -4,7 +4,7 @@ import java.util.List;
 
 /** Exact configured phrases, optional call-only wake prefix and explicit rejection reasons. */
 final class VoiceCommandPolicy {
-    enum Reason { ACCEPTED, CONFIRM, EMPTY, WAKE_REQUIRED, NOT_COMMAND, LOW_CONFIDENCE, INVALID_CONFIDENCE, AMBIGUOUS }
+    enum Reason { ACCEPTED, EMPTY, WAKE_REQUIRED, NOT_COMMAND, LOW_CONFIDENCE, INVALID_CONFIDENCE, AMBIGUOUS }
     static final class Decision {
         final String action;
         final Reason reason;
@@ -24,7 +24,7 @@ final class VoiceCommandPolicy {
         if("NONE".equals(action))return new Decision("NONE",Reason.NOT_COMMAND);
         float score=scores==null||scores.length==0?-1:scores[0];
         if(!Float.isFinite(score)||score>1||(score<0&&score!=-1))return new Decision("NONE",Reason.INVALID_CONFIDENCE);
-        // Some recognizers return zero placeholders for every hypothesis. Require a matching repeat.
+        // Some recognizers return zero placeholders for every hypothesis; these provide no quality evidence.
         boolean zeroVector=wordQuality==0&&scores!=null&&scores.length>=results.size();
         if(zeroVector)for(float value:scores)if(value!=0){zeroVector=false;break;}
         if(zeroVector)score=-1;
@@ -38,8 +38,7 @@ final class VoiceCommandPolicy {
             float otherScore=!zeroVector&&scores!=null&&i<scores.length?scores[i]:-1;
             if(!Float.isFinite(otherScore)||otherScore>1||otherScore<0 || score<0 || (otherScore>=.65f&&score-otherScore<.15f))return new Decision("NONE",Reason.AMBIGUOUS);
         }
-        // Missing model confidence is not permission to act on a single uncertain utterance.
-        if(score<0&&!strongWords)return new Decision(action,Reason.CONFIRM);
+        // Exact, unambiguous final commands act once, including when usable confidence is absent.
         return new Decision(action,Reason.ACCEPTED);
     }
     static String message(Reason reason){
@@ -47,7 +46,7 @@ final class VoiceCommandPolicy {
             case WAKE_REQUIRED:return "Say Acasia, followed by your command.";
             case NOT_COMMAND:return "No exact configured command heard. Try Answer or utha le.";
             case LOW_CONFIDENCE:return "Speech confidence too low; no action taken.";
-            case INVALID_CONFIDENCE:return "Recognizer confidence unavailable; repeat when prompted or use a button.";
+            case INVALID_CONFIDENCE:return "Recognizer returned invalid confidence; no action taken. Use a button or try again.";
             case AMBIGUOUS:return "Conflicting call commands heard; no action taken.";
             default:return "No command heard. Try again or use a button.";
         }

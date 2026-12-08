@@ -57,14 +57,11 @@ public class VoicePipelineTest {
     @Test public void directAnswerUsesAttestedSourceWithoutWake()throws Exception{for(int marker=0;marker<3;marker++){Bundle b=run("answer",false,marker);assertTrue(b.getBoolean(ProfileSpeechEngine.SOURCE_VERIFIED));assertEquals("Synthetic source text="+b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)+" wordQuality="+b.getInt(WordEvidence.LEVEL)+" scores="+java.util.Arrays.toString(b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)),"ANSWER",VoiceCommandPolicy.evaluate(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION),b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES),Commands.DEFAULTS,false,WordEvidence.level(b,b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).get(0))).action);}}
     @Test public void directDeclineUsesAttestedSourceWithoutWake()throws Exception{Bundle b=run("decline",false);assertEquals("Synthetic source text="+b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)+" wordQuality="+b.getInt(WordEvidence.LEVEL)+" scores="+java.util.Arrays.toString(b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)),"DECLINE",VoiceCommandPolicy.evaluate(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION),b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES),Commands.DEFAULTS,false,WordEvidence.level(b,b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).get(0))).action);}
     @Test public void negationAndUnrelatedAudioCannotAct()throws Exception{for(String name:new String[]{"negation","unrelated","extra-words","ringtone"}){Bundle b=run(name,false,0,true);if(b==null)continue;assertEquals(name,"NONE",VoiceCommandPolicy.evaluate(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION),b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES),Commands.DEFAULTS,false,WordEvidence.level(b,b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).get(0))).action);}}
-    @Test public void matchedOwnerAndUnscoredDirectWordsNeedIndependentRepeat()throws Exception{
+    @Test public void matchedOwnerAndUnscoredDirectWordsAcceptFirstUtterance()throws Exception{
         try(SpeakerEncoder encoder=new SpeakerEncoder(isolated)){float[] v=encoder.encode(fixture("enrollment"));assertNotNull(v);VoiceProfileStore.save(isolated,v);Arrays.fill(v,0);}
-        VoiceConfirmation confirmation=new VoiceConfirmation();
-        for(int step=0;step<2;step++){
-            Bundle b=run("answer",true,step);assertTrue(b.getBoolean(ProfileSpeechEngine.OWNER_VERIFIED));
-            VoiceCommandPolicy.Decision d=VoiceCommandPolicy.evaluate(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION),b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES),Commands.DEFAULTS,false,WordEvidence.level(b,b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).get(0)));
-            if(d.reason==VoiceCommandPolicy.Reason.CONFIRM)assertEquals(step==0?VoiceConfirmation.Outcome.CONFIRM:VoiceConfirmation.Outcome.EXECUTE,confirmation.accept(d,step*2000,15000));else assertEquals(VoiceCommandPolicy.Reason.ACCEPTED,d.reason);
-        }
+        Bundle b=run("answer",true,0);assertTrue(b.getBoolean(ProfileSpeechEngine.OWNER_VERIFIED));
+        VoiceCommandPolicy.Decision d=VoiceCommandPolicy.evaluate(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION),b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES),Commands.DEFAULTS,false,WordEvidence.level(b,b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).get(0)));
+        assertEquals(VoiceCommandPolicy.Reason.ACCEPTED,d.reason);assertEquals("ANSWER",d.action);
     }
     @Test public void mismatchingOwnerCannotProduceCommandResult()throws Exception{
         Assume.assumeTrue(SpeechRecognizer.isOnDeviceRecognitionAvailable(isolated));
@@ -74,13 +71,13 @@ public class VoicePipelineTest {
         try{assertTrue(listener.done.await(20,TimeUnit.SECONDS));assertEquals(SpeechRecognizer.ERROR_NO_MATCH,listener.error);assertNull(listener.result);}finally{engine[0].close();}
     }
     @Test public void voiceLabShowsHeardMatchedAndActuallySimulatedAction()throws Exception{
-        Assume.assumeTrue(SpeechRecognizer.isOnDeviceRecognitionAvailable(isolated));float[] pcm=fixture("answer");CountDownLatch done=new CountDownLatch(1);CallSession[] session={null};Runnable observer=()->{};
+        Assume.assumeTrue(SpeechRecognizer.isOnDeviceRecognitionAvailable(isolated));float[] pcm=fixture("answer");CountDownLatch done=new CountDownLatch(1);CallSession[] session={null};AtomicInteger attempts=new AtomicInteger();Runnable observer=()->{};
         android.view.ContextThemeWrapper themed=new android.view.ContextThemeWrapper(isolated,R.style.Theme_Acasia);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
             isolated.startActivity(new Intent(isolated,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));Config.prefs(themed).edit().putInt("timeout",30).commit();TestTrace.open(observer);TestTrace.clear();assertTrue(TestCallProvider.start(themed,true));
-            session[0]=new CallSession(themed,"Demo",done::countDown,(context,listener,owner)->new ProfileSpeechEngine(isolated,listener,false,()->new Input(pcm),0));session[0].view(true);session[0].start();
+            session[0]=new CallSession(themed,"Demo",done::countDown,(context,listener,owner)->{attempts.incrementAndGet();return new ProfileSpeechEngine(isolated,listener,false,()->new Input(pcm),0);});session[0].view(true);session[0].start();
         });
-        try{assertTrue("Sandbox never completed",done.await(25,TimeUnit.SECONDS));assertEquals("answer",Commands.normalize(TestTrace.heard));assertEquals("ANSWER",TestTrace.matched);assertTrue(TestTrace.performed.startsWith("Simulated ANSWER"));assertEquals("TEST",CallSessionManager.source(themed).isEmpty()?"TEST":CallSessionManager.source(themed));}
+        try{assertTrue("Sandbox never completed",done.await(25,TimeUnit.SECONDS));assertEquals("One final utterance must complete the action",1,attempts.get());assertEquals("answer",Commands.normalize(TestTrace.heard));assertEquals("ANSWER",TestTrace.matched);assertTrue(TestTrace.performed.startsWith("Simulated ANSWER"));assertEquals("TEST",CallSessionManager.source(themed).isEmpty()?"TEST":CallSessionManager.source(themed));}
         finally{InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{if(session[0]!=null)session[0].dispose();TestCallProvider.end(themed,"Test finished");TestTrace.close(observer);});Arrays.fill(pcm,0);}
     }
 }

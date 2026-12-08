@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4 — Single-utterance commands (2026-12-08)
+
+- Removed repeat confirmation, its seven-second window and its state machine. Exact unambiguous final commands dispatch on the first utterance, including when usable confidence is unavailable or scores are all-zero placeholders.
+- Retained rejection for low usable confidence, invalid scores, conflicting commands, negation and extra words. Optional owner/source checks, active-call validation, session deadline and the one-action-per-episode latch remain in place.
+- Updated voice lab feedback, UI guidance, regression tests and native synthetic fixtures for single-utterance behavior. VersionCode 8 / versionName 0.4.4.
+
 ## 0.4.3 — Personal voice, dashboard and voice lab (2026-12-08)
 
 - Replaced the settings-list landing page with a responsive Home dashboard and Home / Voice lab / Settings navigation. Added a focused four-step voice setup and clear primary actions.
