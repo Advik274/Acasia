@@ -7,9 +7,11 @@ import java.util.*;
 public final class WhatsAppCallProvider extends NotificationListenerService {
  private static WhatsAppCallProvider service;
  private static StatusBarNotification incoming;
+ private static boolean snapshotReady;
  private final Map<String,StatusBarNotification> candidates=new HashMap<>();
  private static final Set<Runnable> ended=new HashSet<>();
  static boolean ringing(Context c){return SettingsRepository.whatsapp(c)&&service!=null&&incoming!=null;}
+ static boolean snapshotKnown(){return service!=null&&snapshotReady;}
  static boolean matches(StatusBarNotification s){
   if(!"com.whatsapp".equals(s.getPackageName())&&!"com.whatsapp.w4b".equals(s.getPackageName()))return false;
   if(android.os.Build.VERSION.SDK_INT<34)return false;
@@ -22,9 +24,9 @@ public final class WhatsAppCallProvider extends NotificationListenerService {
  static boolean available(String a){return action(a)!=null;}
  static String execute(Context c,String a){if(!ringing(c))return "WhatsApp incoming call ended";PendingIntent pi=action(a);if(pi==null)return "WhatsApp did not provide this action";try{pi.send();return "WhatsApp action requested; outcome unverified";}catch(PendingIntent.CanceledException|SecurityException e){return "WhatsApp action unavailable";}}
  private void clear(){incoming=null;for(Runnable r:new ArrayList<>(ended))r.run();CallSessionManager.ended(this,"WHATSAPP");}
- @Override public void onListenerConnected(){service=this;try{for(StatusBarNotification s:getActiveNotifications())onNotificationPosted(s);}catch(RuntimeException e){clear();}}
+ @Override public void onListenerConnected(){service=this;snapshotReady=false;incoming=null;candidates.clear();try{if(SettingsRepository.whatsapp(this))for(StatusBarNotification s:getActiveNotifications())if(matches(s))candidates.put(s.getKey(),s);snapshotReady=true;if(!candidates.isEmpty()&&"TEST".equals(CallSessionManager.source(this)))TestCallProvider.end(this,"Real WhatsApp call interrupted the test");reconcile();}catch(RuntimeException e){snapshotReady=false;clear();}}
  @Override public void onNotificationPosted(StatusBarNotification s){
-  if(!SettingsRepository.whatsapp(this)) {if(incoming!=null)clear();return;}
+  if(!SettingsRepository.whatsapp(this)) {candidates.clear();clear();return;}
   if(!"com.whatsapp".equals(s.getPackageName())&&!"com.whatsapp.w4b".equals(s.getPackageName()))return;
   if(matches(s)){if("TEST".equals(CallSessionManager.source(this)))TestCallProvider.end(this,"Real WhatsApp call interrupted the test");candidates.put(s.getKey(),s);}else candidates.remove(s.getKey());
   reconcile();
@@ -37,7 +39,7 @@ public final class WhatsAppCallProvider extends NotificationListenerService {
  }
  @Override public void onNotificationRemoved(StatusBarNotification s){if(candidates.remove(s.getKey())!=null)reconcile();}
 
- @Override public void onListenerDisconnected(){candidates.clear();clear();service=null;}
- @Override public void onDestroy(){candidates.clear();clear();service=null;super.onDestroy();}
+ @Override public void onListenerDisconnected(){snapshotReady=false;candidates.clear();clear();service=null;}
+ @Override public void onDestroy(){snapshotReady=false;candidates.clear();clear();service=null;super.onDestroy();}
  static CallMonitor monitor(Context c){return new CallMonitor(){Runnable callback;public boolean ringing(){return WhatsAppCallProvider.ringing(c);}public boolean start(Runnable r){callback=r;ended.add(r);return ringing();}public void close(){if(callback!=null)ended.remove(callback);callback=null;}};}
 }

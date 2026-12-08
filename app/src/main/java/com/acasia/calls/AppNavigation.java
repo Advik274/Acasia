@@ -7,7 +7,13 @@ import androidx.core.view.*;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 final class AppNavigation {
-    private static void systemBars(Activity activity,View view){boolean light=com.google.android.material.color.MaterialColors.isColorLight(com.google.android.material.color.MaterialColors.getColor(view,com.google.android.material.R.attr.colorSurface));WindowInsetsControllerCompat controller=WindowCompat.getInsetsController(activity.getWindow(),view);controller.setAppearanceLightStatusBars(light);controller.setAppearanceLightNavigationBars(light);}
+    private static void systemBars(Activity activity,View view){
+        boolean light=com.google.android.material.color.MaterialColors.isColorLight(com.google.android.material.color.MaterialColors.getColor(view,com.google.android.material.R.attr.colorSurface));
+        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View attached){attached.removeOnAttachStateChangeListener(this);attached.post(()->{WindowInsetsController controller=attached.getWindowInsetsController();if(controller!=null){int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(light?flags:0,flags);}});}
+            public void onViewDetachedFromWindow(View detached){}
+        });
+    }
     static void open(Activity activity,Class<?> target){activity.startActivity(new Intent(activity,target).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP));}
     static View focused(Activity activity,View content){android.widget.FrameLayout root=new android.widget.FrameLayout(activity);root.addView(content);systemBars(activity,root);ViewCompat.setOnApplyWindowInsetsListener(root,(v,insets)->{androidx.core.graphics.Insets b=insets.getInsets(WindowInsetsCompat.Type.systemBars());v.setPadding(b.left,b.top,b.right,b.bottom);return WindowInsetsCompat.CONSUMED;});return root;}
     static View wrap(Activity activity,View content,String selected){

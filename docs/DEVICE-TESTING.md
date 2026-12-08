@@ -1,5 +1,11 @@
 # Device checks
 
+## v0.4.5 — 2026-12-08
+
+Local app/test APK assembly, 78 JVM tests and lint (0 errors / 42 warnings) passed. Seven injected-callback emulator integration tests passed: unsupported Native action followed by Answer, ERROR_CLIENT recovery with owner matching still required, more than three misses/rejections including low confidence and ambiguity, stale callbacks during a new attempt, manual restart of an active attempt, deadline cleanup/no late action, and persisted stale WhatsApp ownership yielding to a fresh cellular episode. These use isolated preferences and fake speech engines: no AudioRecord, real recognition, native speaker model, personal enrollment or real call action. The persisted-state case injects provider state; it is not a real kill/notification/cellular-call acceptance test.
+
+The emulator initially exposed a cold-launch system-bar initialization crash. System-bar appearance is now applied after view attachment. A separate emulator startup/attach failure required restarting the app and freeing idle Gradle resources; the injected suite then passed. No automated physical-Pixel tests were run. Actual ringing/noise/language/locked-call outcomes remain for the owner; see VOICE-RELIABILITY.md.
+
 ## v0.4.4 — 2026-12-08
 
 Removed the repeat-confirmation state machine at the owner's request. Exact unambiguous final commands now dispatch once, even without usable confidence. Local debug/test assembly, lint and 64 unit tests passed. Native test sources assert single-utterance owner acceptance and one recognizer attempt for the simulated action trace; no v0.4.4 physical-device test was run. Hands-on testing remains with the owner. Prior version results below are historical.

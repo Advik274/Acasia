@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** One owned capture supplies recognition and speaker matching; device echo/noise effects are best effort. */
 final class VoiceCapture implements AudioInput {
+    static final class Silenced extends IllegalStateException {}
     private static final AtomicBoolean OWNED=new AtomicBoolean();
     private AudioRecord record;
     private AcousticEchoCanceler echo;
@@ -35,7 +36,7 @@ final class VoiceCapture implements AudioInput {
     public float[] read(){
         AudioRecord current; synchronized(this){if(closed)return null;current=record;}
         AudioRecordingConfiguration config=current.getActiveRecordingConfiguration();
-        if(config!=null&&config.isClientSilenced())throw new IllegalStateException("Microphone silenced by Android");
+        if(config!=null&&config.isClientSilenced())throw new Silenced();
         short[] pcm=new short[1600];int n=current.read(pcm,0,pcm.length,AudioRecord.READ_BLOCKING);
         if(n<=0){synchronized(this){if(closed)return null;}throw new IllegalStateException("Audio read failed");}
         float[] result=new float[n];for(int i=0;i<n;i++){result[i]=pcm[i]/32768f;pcm[i]=0;}

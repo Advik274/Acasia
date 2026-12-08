@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.5 — Listening recovery and diagnostics (2026-12-08)
+
+- Retry rejected/unsupported commands and transient source/recognizer errors until the original session deadline; allow manual Listen again while active and guard callbacks by attempt generation. Unsupported actions never consume the action latch.
+- Reconcile stale episodes and rebuild WhatsApp listener state from a complete snapshot, including no active incoming notifications. Preserve live/known ringing ownership.
+- Add bounded private metadata traces for 20 call/test episodes, exact source-extraction failure reasons, timings/capture quality, and distinct voice/button action request outcomes. No audio/transcripts/caller identity.
+- Add a debug-only current-versus-standard offline engine comparison while owner matching is off. Keep the automatic default and owner gate. Preserve genuinely low supplied-input scores as a conservative veto.
+- Mirror configured-mode action capabilities in the sandbox. Remove “not now” from default decline phrases, migrating only an unchanged legacy default list.
+- Initialize the window decor before system-bar appearance setup, fixing a cold-launch crash exposed by emulator instrumentation.
+- VersionCode 9 / versionName 0.4.5. Personal voice threshold/models, native speaker support and no-confirmation behavior are unchanged.
+
 ## 0.4.4 — Single-utterance commands (2026-12-08)
 
 - Removed repeat confirmation, its seven-second window and its state machine. Exact unambiguous final commands dispatch on the first utterance, including when usable confidence is unavailable or scores are all-zero placeholders.
