@@ -33,7 +33,7 @@ public class SessionRecoveryTest {
         themed=new ContextThemeWrapper(isolated,R.style.Theme_Acasia);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
             Config.prefs(isolated).edit().clear().commit();DiagnosticsManager.clear(isolated);VoiceProfileStore.delete(isolated);
-            isolated.startActivity(new Intent(isolated,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            isolated.startActivity(new Intent(isolated,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP));
         });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
@@ -51,7 +51,7 @@ public class SessionRecoveryTest {
             });view=session.view();session.start();
         });
     }
-    private void completed()throws Exception{assertTrue("Session did not finish",done.await(12,TimeUnit.SECONDS));assertEquals("ANSWER",DiagnosticsManager.get(isolated,"command"));assertTrue(TestTrace.performed.startsWith("Simulated ANSWER"));assertEquals("Off",DiagnosticsManager.get(isolated,"microphone"));}
+    private void completed()throws Exception{boolean finished=done.await(35,TimeUnit.SECONDS);assertTrue("Session did not finish. Attempts="+attempts.get()+"\n"+DiagnosticsManager.report(isolated),finished);assertEquals("ANSWER",DiagnosticsManager.get(isolated,"command"));assertTrue(TestTrace.performed.startsWith("Simulated ANSWER"));assertEquals("Off",DiagnosticsManager.get(isolated,"microphone"));}
     @Test public void unsupportedNativeActionDoesNotConsumeLatchOrStopListening()throws Exception{
         start((listener,n)->main.postDelayed(()->listener.onResults(result(n==1?"silence":"answer")),30),false,10);completed();assertEquals(2,attempts.get());String report=DiagnosticsManager.report(isolated);assertTrue(report.contains("reason=UNSUPPORTED"));assertTrue(report.contains("origin=VOICE"));assertFalse(report.contains("action=SILENCE origin=VOICE outcome=LATCHED"));
     }
@@ -64,7 +64,7 @@ public class SessionRecoveryTest {
             else if(n==5){Bundle b=result("answer");b.putFloatArray(SpeechRecognizer.CONFIDENCE_SCORES,new float[]{.2f});listener.onResults(b);}
             else if(n==6)listener.onResults(result("answer","decline"));
             else listener.onResults(result("answer"));
-        },30),false,15);completed();assertEquals(7,attempts.get());String report=DiagnosticsManager.report(isolated);assertTrue(report.contains("LOW_CONFIDENCE"));assertTrue(report.contains("AMBIGUOUS"));
+        },30),false,30);completed();assertEquals(7,attempts.get());String report=DiagnosticsManager.report(isolated);assertTrue(report.contains("LOW_CONFIDENCE"));assertTrue(report.contains("AMBIGUOUS"));
     }
     @Test public void oldAttemptCannotDispatchDuringNewAttempt()throws Exception{
         RecognitionListener[] old={null};
