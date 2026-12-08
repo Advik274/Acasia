@@ -26,6 +26,7 @@ final class CallSessionManager {
     }
     static void present(Context c){
         if(!valid(c,id(c))||!CallSession.verified(c))return;
+        VoiceEnrollment.interrupt();
         Runnable ordinaryLaunch=()->{
             boolean assistantShown=AcasiaAssistantService.showIncoming(c);
             if(!assistantShown&&CallOverlayService.eligible(c)) {try{c.startActivity(intent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(RuntimeException e){DiagnosticsManager.set(c,"error","Automatic display blocked; use notification");}}

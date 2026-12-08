@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.3 — Personal voice, dashboard and voice lab (2026-12-08)
+
+- Replaced the settings-list landing page with a responsive Home dashboard and Home / Voice lab / Settings navigation. Added a focused four-step voice setup and clear primary actions.
+- Direct Answer / utha le / call kaat do aliases work without a wake phrase by default. Existing aliases/token are preserved; an optional wake-prefix toggle remains.
+- Added local speaker enrollment, held-out matching, private atomic no-backup fingerprint storage, check/disable/delete controls and cancellation on leaving or call interruption.
+- Fixed setup interruptions losing completed samples: keep fingerprints in RAM across pauses/rotation. Added varied short phrases, phrase replacement, live audio level/clipping feedback and manual Finish with an eight-second limit. Fixed soft input being truncated to 40 ms; zero-placeholder recognition scores require a matching repeat instead of a volume-related error.
+- Shared owned PCM supplies Android offline recognition and speaker matching. A synthetic supplied-input check fails closed if ignored by the recognizer; aligned word evidence or bounded matching-repeat confirmation controls uncertainty. Enabled owner matching is never bypassed by fallback.
+- Voice lab displays current heard words, matched/rejected command and actual simulated task outcome. Lab text is RAM-only and clears when leaving. Added native synthetic-audio, profile, ringtone-negative and lab-trace tests.
+- Requested device echo/noise effects when available; ringtone removal, owner-only activation and real noisy-call accuracy are not guaranteed.
+- Added reproducible pinned native/model downloads with license notices, Android test APK compilation in CI and isolated emulator call tools. VersionCode 7 / versionName 0.4.3, experimental debug release.
+
 ## 0.4.2 — Locked call panel and command guard (2026-12-08)
 
 - Added optional user-authorized Shizuku API/provider integration for fixed own-package permission setup and locked-call panel launch. One-shot UserServices stop after completion; no arbitrary command endpoint or credential dismissal.

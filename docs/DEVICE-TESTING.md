@@ -1,5 +1,15 @@
 # Device checks
 
+## v0.4.3 — 2026-12-08
+
+Pixel 7 Pro, Android 17/API 37: versionCode 7 installed with the existing debug signature. Eight native integration tests passed using generated speech and isolated test profile storage: 512-dimensional embedding, atomic profile roundtrip/corruption/deletion, direct Answer with all three source markers, direct Decline, negative/extra-word/ringtone rejection, owner match with independent repeat, owner mismatch, and the lab's Heard/Command/Simulated action trace. Ringtone-only input may legitimately return no match; positive tests require actual recognition. These tests do not enroll the owner or control real calls.
+
+Local debug/app-test assembly passed, 65 unit tests passed, and lint reported 0 errors / 42 warnings. Regression coverage includes soft processed audio, eight-second enrollment, preserving full input when no voiced frame is detected, clipping/quiet feedback and conservative handling of all-zero placeholder confidence. The new build is installed; further hands-on device testing was left to the owner at their request.
+
+Manual acceptance checks: finish four varied enrollment phrases at normal volume; change a phrase; pause/rotate after an accepted sample and continue; inspect Voice lab Heard/Command/Performed for Answer, utha le and call kaat do; repeat once if prompted; verify unrelated speech does not act; try the delayed locked-screen sandbox, then dismiss and confirm the microphone indicator disappears. Real noisy/ringing-call accuracy and the new enrollment lifecycle UI remain unmeasured.
+
+The earlier v0.4.2 lock-screen results below are historical evidence, not a new v0.4.3 locked-call verification.
+
 ## v0.4.2 — 2026-12-08
 
 Device: Pixel 7 Pro, Android 17 / API 37. Installed versionCode 6 over the existing debug installation, preserving its signature/settings. Google Phone and the user's selected Google assistant were unchanged. Shizuku was running as shell UID 2000 and Acasia was authorized. The own-package permission setup reported success.

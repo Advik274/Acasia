@@ -7,7 +7,7 @@ import java.util.Set;
 
 /** Explicitly initiated sandbox. Never invokes Telecom, Tasker or notification actions. */
 final class TestCallProvider {
-    private static boolean ringing, microphone;
+    private static boolean ringing, microphone, profileMode;
     private static String outcome = "No test running";
     private static final Set<Runnable> listeners = new HashSet<>();
     private static final Set<Runnable> observers = new HashSet<>();
@@ -25,15 +25,18 @@ final class TestCallProvider {
     }
     static boolean ringing() { return ringing; }
     static boolean microphone() { return microphone; }
+    static void useProfile(){profileMode=true;}
+    static boolean profileMode(){return profileMode;}
     static String outcome() { return outcome; }
     static void end(Context c, String reason) {
-        ringing = false; microphone = false; outcome = reason;
+        ringing = false; microphone = false; profileMode=false; outcome = reason;
         for (Runnable listener : new ArrayList<>(listeners)) listener.run();
         CallSessionManager.ended(c, "TEST");changed();
     }
     static String execute(Context c, String action) {
         if (!ringing) return "Test already ended";
         String result = "Simulated " + action + " · no real call action sent";
+        TestTrace.performed(action);
         end(c, result); return result;
     }
     static CallMonitor monitor() {
