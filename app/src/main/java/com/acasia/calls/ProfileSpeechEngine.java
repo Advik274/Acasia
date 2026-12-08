@@ -107,7 +107,7 @@ final class ProfileSpeechEngine implements SpeechEngine,RecognitionListener {
                 if(closed)return;
                 if(!match){failure="Voice did not match, or the sample was too short/noisy. Try saying Answer or utha le clearly.";DiagnosticsManager.set(context,"speaker","Voice not matched / insufficient audio");post(()->listener.onError(SpeechRecognizer.ERROR_NO_MATCH));return;}
                 // Whole-input scores cover the appended synthetic source check, not the user's command.
-                // Use aligned word quality when available; otherwise require two matching utterances.
+                // Use aligned word quality when available; otherwise leave command confidence unavailable for the exact-phrase policy.
                 float[] commandConfidence=result.confidences();if(wordQuality==0)Arrays.fill(commandConfidence,-1);
                 Bundle out=new Bundle();out.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION,result.text);out.putFloatArray(SpeechRecognizer.CONFIDENCE_SCORES,commandConfidence);out.putInt(WordEvidence.LEVEL,wordQuality);out.putBoolean(SOURCE_VERIFIED,true);out.putBoolean(OWNER_VERIFIED,ownerRequired);
                 DiagnosticsManager.set(context,"speaker",ownerRequired?"Voice profile matched command audio":"Test input; voice matching off");post(()->listener.onResults(out));

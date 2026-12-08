@@ -1,5 +1,9 @@
 # Device checks
 
+## v0.4.4 — 2026-12-08
+
+Removed the repeat-confirmation state machine at the owner's request. Exact unambiguous final commands now dispatch once, even without usable confidence. Local debug/test assembly, lint and 64 unit tests passed. Native test sources assert single-utterance owner acceptance and one recognizer attempt for the simulated action trace; no v0.4.4 physical-device test was run. Hands-on testing remains with the owner. Prior version results below are historical.
+
 ## v0.4.3 — 2026-12-08
 
 Pixel 7 Pro, Android 17/API 37: versionCode 7 installed with the existing debug signature. Eight native integration tests passed using generated speech and isolated test profile storage: 512-dimensional embedding, atomic profile roundtrip/corruption/deletion, direct Answer with all three source markers, direct Decline, negative/extra-word/ringtone rejection, owner match with independent repeat, owner mismatch, and the lab's Heard/Command/Simulated action trace. Ringtone-only input may legitimately return no match; positive tests require actual recognition. These tests do not enroll the owner or control real calls.
